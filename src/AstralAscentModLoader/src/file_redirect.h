@@ -7,4 +7,6 @@
 // 当游戏以只读方式打开同名文件时，重定向到覆盖文件。原始文件零改动。
 namespace FileRedirect {
     void Init(const std::wstring& gameDir);
+    void SetEnabled(bool enabled);
+    bool IsEnabled();
 }

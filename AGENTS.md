@@ -33,7 +33,7 @@
 - Mod 路线：`src/AstralAscentModLoader` 编译出的 `version.dll` 作为代理加载器（BepInEx 等价物），用 MinHook 内联挂钩；数据覆盖走 `mods/overrides/`（类 Hades ModImport）。逻辑类功能用 AOB 特征码定位后挂钩。
 - 本机工具链：VS2022 Community（MSVC x64，`cl.exe`）、MinHook（`E:\project\.tools\MinHook`）、Ghidra、x64dbg、Cheat Engine、Procmon/ProcExp、Extreme Injector。
 - 构建：运行 `scripts\build-AstralAscentModLoader.bat`，产物在 `build\AstralAscentModLoader\`，随后复制到游戏根目录（AGENTS 要求编译后同步复制）。
-- 面板/UI：本项目为原生 C++，无 Unity IMGUI。若要做常驻面板（如调试面板），采用挂钩 DXGI `Present` + ImGui 绘制；实现前先与用户确认是否需要常驻共存。
+- 面板/UI：本项目为原生 C++。已实现局内面板：挂钩 DXGI `Present`（`src/AstralAscentModLoader/src/overlay`）+ ImGui（`third_party/imgui`），`F1` 开关，含内存扫描器（`src/scan`）。新增常驻 UI 前先与用户确认。
 - 反编译：优先用 Ghidra 输出可读、可分模块的形式，避免单文件大段线性反汇编。
 - 详细分析见 `docs/引擎与数据分析.md`。
 

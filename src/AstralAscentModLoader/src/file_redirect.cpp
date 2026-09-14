@@ -14,6 +14,7 @@ namespace {
 std::wstring g_overridesDir;
 std::map<std::wstring, std::wstring> g_map;  // 小写文件名 -> 覆盖文件完整路径
 bool g_debugLog = false;                     // AA_MODLOADER_DEBUG=1 时记录所有 .json 读取
+bool g_enabled = true;                       // 运行时开关（面板可切换）
 
 using CreateFileW_t = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES,
                                       DWORD, DWORD, HANDLE);
@@ -63,6 +64,7 @@ void ScanDir(const std::wstring& dir) {
 // 只拦截“只读打开”，避免干扰游戏写存档。
 bool TryRedirect(const std::wstring& in, DWORD access, DWORD disposition,
                  std::wstring& out) {
+    if (!g_enabled) return false;
     if (in.empty()) return false;
     if (access & GENERIC_WRITE) return false;
     if (disposition != OPEN_EXISTING && disposition != OPEN_ALWAYS) return false;
@@ -135,5 +137,8 @@ void Init(const std::wstring& gameDir) {
     Log::Info(L"文件挂钩结果 CreateFileW=" + std::to_wstring(static_cast<int>(s1)) +
               L" CreateFileA=" + std::to_wstring(static_cast<int>(s2)));
 }
+
+void SetEnabled(bool enabled) { g_enabled = enabled; }
+bool IsEnabled() { return g_enabled; }
 
 }  // namespace FileRedirect

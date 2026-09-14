@@ -20,14 +20,24 @@ call "%VCVARS%" >nul 2>&1
 if errorlevel 1 goto :novc
 
 pushd "%OUT%"
-cl /nologo /std:c++17 /utf-8 /EHsc /LD /O2 /MT /DUNICODE /D_UNICODE ^
-   /I"%MINHOOK_DIR%\include" ^
+cl /nologo /std:c++17 /utf-8 /EHsc /LD /O2 /MT /DUNICODE /D_UNICODE /bigobj ^
+   /DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD ^
+   /I"%MINHOOK_DIR%\include" /I"%ROOT%\third_party\imgui" /I"%ROOT%\third_party\imgui\backends" ^
    "%SRC%\src\dllmain.cpp" ^
    "%SRC%\src\logger.cpp" ^
    "%SRC%\src\file_redirect.cpp" ^
    "%SRC%\src\version_proxy.cpp" ^
+   "%SRC%\src\scan\scanner.cpp" ^
+   "%SRC%\src\overlay\overlay.cpp" ^
+   "%SRC%\src\overlay\panel.cpp" ^
+   "%ROOT%\third_party\imgui\imgui.cpp" ^
+   "%ROOT%\third_party\imgui\imgui_draw.cpp" ^
+   "%ROOT%\third_party\imgui\imgui_tables.cpp" ^
+   "%ROOT%\third_party\imgui\imgui_widgets.cpp" ^
+   "%ROOT%\third_party\imgui\backends\imgui_impl_dx11.cpp" ^
+   "%ROOT%\third_party\imgui\backends\imgui_impl_win32.cpp" ^
    /Fe:version.dll ^
-   /link /DEF:"%SRC%\exports.def" /LIBPATH:"%MINHOOK_DIR%\lib" libMinHook.x64.lib
+   /link /DEF:"%SRC%\exports.def" /LIBPATH:"%MINHOOK_DIR%\lib" libMinHook.x64.lib d3d11.lib dxgi.lib
 set "RC=%errorlevel%"
 popd
 

@@ -4,6 +4,7 @@
 
 #include "file_redirect.h"
 #include "logger.h"
+#include "overlay/overlay.h"
 
 namespace {
 
@@ -23,10 +24,13 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
         const std::wstring dir = GameDir();
         Log::Init(dir);
-        Log::Info(L"==== Astral Ascent Mod Loader v0.1.0 加载 ====");
+        Log::Info(L"==== Astral Ascent Mod Loader v0.3.0 加载 ====");
 
         // 在 exe 入口点之前完成挂钩，确保能拦截启动阶段的数据读取。
         FileRedirect::Init(dir);
+
+        // 覆盖层在后台线程安装 Present 挂钩，不影响加载。
+        Overlay::Init();
 
         Log::Info(L"初始化完成");
     }
