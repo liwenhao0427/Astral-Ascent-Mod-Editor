@@ -23,8 +23,8 @@
 /steam_settings/
 /Decompiled/
 
-# Mod 运行目录（由构建脚本生成，不跟踪）
-/mods/
+# Mod 运行时生成的覆盖文件（补丁源在 mods/patches，已跟踪）
+/mods/overrides/
 /modlist.txt
 
 # 临时提交信息

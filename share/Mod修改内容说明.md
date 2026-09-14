@@ -1,40 +1,45 @@
 # Astral Ascent Mod 修改内容说明
 
-## 使用方式（Reloaded-II）
+## 使用方式（原生 version.dll 加载器）
 
-1. 下载并解压 Reloaded-II（本项目放于 `E:\project\.tools\Reloaded-II`），运行 `Reloaded-II.exe`。
-2. 添加应用：指向游戏的 `Astral Ascent.exe`。
-3. 运行 `pwsh -File scripts\build-AstralAscentQoL.ps1` 构建 Mod（输出到 Reloaded-II 的 `Mods\AstralAscentQoL`）。
-4. 在 Reloaded-II 中启用 `Astral Ascent QoL`，然后用 Reloaded-II 启动游戏。
+1. 运行 `scripts\build-AstralAscentModLoader.bat` 生成 `build\AstralAscentModLoader\version.dll`，复制到游戏根目录（与 `Astral Ascent.exe` 同级）。
+2. 数据补丁放在 `mods\patches\`，运行 `python scripts\apply-mods.py` 生成 `mods\overrides\`。
+3. 启动游戏即生效。删除 `version.dll` 与 `mods\` 即完全还原，游戏原始文件零改动。
+
+说明：`mods/patches` 是补丁源（随 Mod 分发），`mods/overrides` 是生成物。游戏版本更新后，重新运行一次 `apply-mods.py` 即可把补丁合并到新数据上（版本容忍）。
 
 ## 当前包含的 Mod
 
-### 1. Astral Ascent QoL（v0.1.0，Reloaded-II Mod）
+### 1. Astral Ascent Mod Loader v0.2.0（加载器）
 
-类型：游戏功能增强框架。各功能以独立模块实现，可在 Reloaded-II 设置界面开关。
+- 代理 `version.dll`，被游戏加载后安装文件挂钩。
+- 把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。
+- 日志：`aa_ModLoader.log`；设 `AA_MODLOADER_DEBUG=1` 会记录游戏读取的所有 `.json`（用于盘点可改数据）。
 
-已实现功能：
+### 2. 初始属性调整（数据补丁）
 
-- **数据文件覆盖**：挂钩 `kernel32!CreateFileW`，把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。原始游戏文件零改动。
-  - 覆盖文件位置：`<游戏目录>\mods\overrides\<原文件名>`（支持子目录，按文件名匹配）。
-  - 可覆盖范围：游戏**从磁盘读取**的数据文件（本地化、按键、对话、`array_botanist.json`、`data_levelmanager.json` 等）。
-  - 配置项：`启用数据文件覆盖`、`记录文件覆盖日志`。
+- 补丁：`mods/patches/array_playerstartingvalues.json`
+- 内容：初始生命上限 999、法力上限 10。
 
-待实现功能（需先定位游戏逻辑）：
+### 3. 收益调整（数据补丁）
 
-- 无限冲刺
-- 快速重试
-- 属性/赐福数值调整
+- 补丁：`mods/patches/dictionary_globalvalues.json`
+- 内容：小宝箱水晶 100；关卡结算水晶 500~600；升级奖励羽毛必定出现。
 
-### 2. Astral Ascent Mod Loader（v0.1.0，原生，已保留作参考）
+### 4. 主菜单文案示例（数据覆盖）
 
-- 最早用于验证引擎与挂钩思路的 `version.dll` 代理加载器，功能已被上面的 Reloaded-II Mod 取代，源码保留在 `src/AstralAscentModLoader` 供参考。
+- 覆盖：`mods/overrides/dictionary_localisation_chinese_simplified.json`（主菜单"开始游戏"改为"模组测试启动"，用于验证覆盖机制）
+
+### 待实现
+
+- 无限冲刺、快速重试（属编译进 exe 的逻辑，需用 Cheat Engine 定位后挂钩）。
 
 ## 更新记录
 
 ### 2026-09-14
 
-- 新增 Astral Ascent QoL（Reloaded-II Mod）v0.1.0：搭建标准 Mod 工程，实现数据文件覆盖功能（挂钩 CreateFileW + 配置界面）。
-- 采用 Reloaded-II 1.30.3 作为 Mod 框架，替代自研 version.dll 加载器。
-- 修正引擎结论：游戏引擎为 Chowdren（Construct 原生运行时），非 GameMaker。
-- 首个验证：`mods/overrides/dictionary_localisation_chinese_simplified.json`（主菜单文案）。
+- 加载器升级 v0.2.0：新增 `AA_MODLOADER_DEBUG` 开关，可记录游戏读取的全部 `.json`，据此确认游戏从磁盘加载约 70 个数据文件。
+- 新增数据补丁工具 `scripts/apply-mods.py` 与 `mods/patches/`：以键值/单元格方式合并进游戏数据，生成覆盖文件，原始文件零改动、版本更新后可重跑。
+- 新增两个数据 Mod：初始属性调整（生命 999/法力 10）、收益调整（水晶与羽毛）。
+- 发现引擎自带调试控制台：`CHOWDREN_SHOW_DEBUGGER=1`。
+- 放弃 Reloaded-II 方案（托管钩子在资源加载阶段卡死），回到原生加载器（详见 `docs/引擎与数据分析.md` 第 7 节）。

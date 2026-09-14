@@ -1,0 +1,7 @@
+{
+    "__comment": "数值调整：宝箱水晶、关卡结算水晶提高，升级奖励羽毛必定出现",
+    "littleChest_crystalAmount": 100,
+    "finishReward_crystalMin": 500,
+    "finishReward_crystalMax": 600,
+    "endOfLevelReward_feather": 1.0
+}

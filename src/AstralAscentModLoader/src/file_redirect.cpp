@@ -13,6 +13,7 @@ namespace {
 
 std::wstring g_overridesDir;
 std::map<std::wstring, std::wstring> g_map;  // 小写文件名 -> 覆盖文件完整路径
+bool g_debugLog = false;                     // AA_MODLOADER_DEBUG=1 时记录所有 .json 读取
 
 using CreateFileW_t = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES,
                                       DWORD, DWORD, HANDLE);
@@ -30,6 +31,15 @@ std::wstring ToLower(std::wstring s) {
 std::wstring BaseName(const std::wstring& p) {
     const auto i = p.find_last_of(L"\\/");
     return i == std::wstring::npos ? p : p.substr(i + 1);
+}
+
+bool EndsWithNoCase(const std::wstring& s, const std::wstring& suffix) {
+    if (s.size() < suffix.size()) return false;
+    const size_t off = s.size() - suffix.size();
+    for (size_t i = 0; i < suffix.size(); ++i) {
+        if (towlower(s[off + i]) != towlower(suffix[i])) return false;
+    }
+    return true;
 }
 
 void ScanDir(const std::wstring& dir) {
@@ -59,6 +69,10 @@ bool TryRedirect(const std::wstring& in, DWORD access, DWORD disposition,
 
     const std::wstring base = BaseName(in);
     if (base.empty()) return false;
+
+    if (g_debugLog && EndsWithNoCase(base, L".json")) {
+        Log::Info(L"[json] " + in);
+    }
 
     const auto it = g_map.find(ToLower(base));
     if (it == g_map.end()) return false;
@@ -101,6 +115,7 @@ HANDLE WINAPI HookCreateFileA(LPCSTR name, DWORD access, DWORD share,
 namespace FileRedirect {
 
 void Init(const std::wstring& gameDir) {
+    g_debugLog = GetEnvironmentVariableW(L"AA_MODLOADER_DEBUG", nullptr, 0) > 0;
     g_overridesDir = gameDir + L"mods\\overrides";
     ScanDir(g_overridesDir);
     Log::Info(L"覆盖目录: " + g_overridesDir +
