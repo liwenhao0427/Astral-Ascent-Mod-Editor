@@ -1,0 +1,29 @@
+# 构建产物
+/build/
+*.log
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+
+# 游戏本体与运行时文件（不跟踪）
+/*.exe
+/*.dll
+/*.dat
+/*.json
+/*.txt
+/*.ini
+/*.bak
+/*.dat
+/fonts/
+/logs/
+/steam_settings/
+/Decompiled/
+
+# Mod 运行目录（由构建脚本生成，不跟踪）
+/mods/
+/modlist.txt
+
+# 临时提交信息
+.tmp_commit_msg.txt

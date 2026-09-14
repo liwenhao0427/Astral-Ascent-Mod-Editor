@@ -1,0 +1,46 @@
+## 基本规则
+
+- 始终使用中文回答；新增注释、运行日志、配置描述、文档和提交说明默认使用中文。
+- PowerShell 读取文件时必须显式使用 UTF-8 编码，例如 `Get-Content -Encoding utf8`，避免脚本末尾中文字符串被按本地编码解成乱码。
+- 不直接修改反编译源码或游戏本体程序集；`Decompiled/` 只作为阅读和定位 Hook 点的参考。
+- 新增或修改 Mod 代码统一放在 `src/`，辅助脚本放在 `scripts/`，说明文档放在仓库根目录或 `docs/`。
+- `.tools/`、`Decompiled/`、游戏本体、BepInEx 安装目录、构建产物、日志和缓存都不得提交。
+- 每次修改后检查 `git status --short --ignored`，确认只跟踪本次相关代码、脚本和文档。
+- 反编译工具路径在 E:\project\.tools 目录下，如果没有找到有效的反编译相关工具，请让我立刻去下载补充
+
+## 版本与提交
+
+- 每个 Mod 内部的代码按模块拆分到多个 `.cs` 文件（同一工程下的不同文件名），按等语义划分，禁止全部写在一个文件。
+- 每个 `.cs` 文件原则上控制在 500 行以内；特殊情况下最多不超过 1000 行，且需要在该文件头部写明拆分原因。
+- 每个 Mod 维护自己的版本号，版本文件放在对应 Mod 工程目录内，例如 `src/<ModName>/version.txt`。
+- 版本格式使用 `主版本.次版本.补丁版本`，每格最多到 9，补丁超过 9 进位到次版本，次版本超过 9 进位到主版本，例如 `0.1.8 -> 0.1.9 -> 0.2.0`、`0.9.9 -> 1.0.0`。
+- 小修小改递增补丁版本；新增功能或兼容性变化递增次版本；大规模重构或存档/配置不兼容变化递增主版本。
+- 每次修改运行时插件后，同步更新插件常量、版本文件和必要文档。
+- 每次新增、修改或移除 Mod 功能时，必须同步手动维护 `share/Mod修改内容说明.md`：
+  - 在“当前包含的 Mod”中更新完整功能说明。
+  - 在“更新记录”中追加或补充当日日期条目，说明本次新增、调整、修复或移除的功能。
+  - 该文件位于 `share/` 层级并加入 Git 跟踪，不由分享包脚本自动生成。
+- 修改完成后提交 Git commit；提交信息使用中文，简短说明本次变化。
+- Mod 编译完成后必须同步复制到游戏对应目录下
+
+## 项目概况（Astral Ascent）
+
+- 游戏：Astral Ascent（Steam AppID 1280930），本目录为版本 2.6.4 的 Steam 版运行目录（含 Goldberg Steam 模拟器）。
+- 引擎：**Chowdren（MP2 Games）v1375** —— Scirra Construct 2/3 的原生 C++ 运行时。游戏逻辑全部编译进 `Astral Ascent.exe`，没有脚本字节码可反编译；GameMaker / Unity / Unreal / Godot 的工具链均不适用。
+- 资源：`Assets.dat`（约 1.6GB）是 Chowdren 的打包资源（偏移+长度索引 + 原始纹理/音频块）。根目录大量 `*.json` 是 Construct 的 `{"c2array":...}` / `{"c2dictionary":...}` 格式。
+- 数据加载：exe 仅按字面文件名读取约 20 个根目录 JSON（本地化、按键、对话、`array_botanist.json` 等），其余为调试导出、改磁盘文件无效；数值/逻辑改动需运行时补丁。
+- 游戏自带 Mod 系统：`mods.txt` + `overrides` + Steam 创意工坊，目前仅支持贴图替换（官方 Modding Tool）。
+- Mod 路线：`src/AstralAscentModLoader` 编译出的 `version.dll` 作为代理加载器（BepInEx 等价物），用 MinHook 内联挂钩；数据覆盖走 `mods/overrides/`（类 Hades ModImport）。逻辑类功能用 AOB 特征码定位后挂钩。
+- 本机工具链：VS2022 Community（MSVC x64，`cl.exe`）、MinHook（`E:\project\.tools\MinHook`）、Ghidra、x64dbg、Cheat Engine、Procmon/ProcExp、Extreme Injector。
+- 构建：运行 `scripts\build-AstralAscentModLoader.bat`，产物在 `build\AstralAscentModLoader\`，随后复制到游戏根目录（AGENTS 要求编译后同步复制）。
+- 面板/UI：本项目为原生 C++，无 Unity IMGUI。若要做常驻面板（如调试面板），采用挂钩 DXGI `Present` + ImGui 绘制；实现前先与用户确认是否需要常驻共存。
+- 反编译：优先用 Ghidra 输出可读、可分模块的形式，避免单文件大段线性反汇编。
+- 详细分析见 `docs/引擎与数据分析.md`。
+
+
+## 提交
+
+- 每次修改完代码都进行一次提交，提交 commit 标题自定，内容需要包含详细的信息，至少包含： 对应这次修改的用户提出的需求、支持进行这次提交的反编译源码证据位置、每个文件为什么要进行这样的修改;PowerShell 不支持 heredoc 语法，需要用文件形式提交创建.tmp_commit_msg.txt再提交
+- 反编译完成后，必须先对反编译的代码进行一次分析，对项目结构、约束、项目约定等做出说明，写入/docs/反编译代码索引文档.md，包含项目文件索引，并对每个重要文件中包含哪些方法，用于实现什么模块等进行详细的说明，后续读取反编译代码了解更多信息后，及时更新这个文档,对于每个模块的详细说明单独写入同级其他文档，且在索引中做好说明
+- 如果目前还没看过历史的提交内容，先阅读一遍提交标题以对项目有一个大体了解，按需了解提交正文内容
+
