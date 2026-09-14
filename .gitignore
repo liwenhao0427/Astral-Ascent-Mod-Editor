@@ -6,6 +6,8 @@
 *.lib
 *.pdb
 *.ilk
+/src/**/bin/
+/src/**/obj/
 
 # 游戏本体与运行时文件（不跟踪）
 /*.exe

@@ -1,0 +1,21 @@
+{
+  "ModId": "AstralAscentQoL",
+  "ModName": "Astral Ascent QoL",
+  "ModAuthor": "local",
+  "ModVersion": "0.1.0",
+  "ModDescription": "Astral Ascent quality-of-life and gameplay tweaks",
+  "ModDll": "AstralAscentQoL.dll",
+  "ModIcon": "Preview.png",
+  "ModR2RManagedDll32": "x86/AstralAscentQoL.dll",
+  "ModR2RManagedDll64": "x64/AstralAscentQoL.dll",
+  "ModNativeDll32": "",
+  "ModNativeDll64": "",
+  "IsLibrary": false,
+  "ReleaseMetadataFileName": "AstralAscentQoL.ReleaseMetadata.json",
+  "PluginData": {},
+  "IsUniversalMod": false,
+  "ModDependencies": [ "reloaded.sharedlib.hooks" ],
+  "OptionalDependencies": [],
+  "SupportedAppId": [],
+  "ProjectUrl": ""
+}
