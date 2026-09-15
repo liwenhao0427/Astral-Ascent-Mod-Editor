@@ -209,14 +209,32 @@ LRESULT CALLBACK HookWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 }
 
 void InitImGui(IDXGISwapChain* swap) {
+    DXGI_SWAP_CHAIN_DESC desc{};
+    if (FAILED(swap->GetDesc(&desc))) return;
+
+    // Chowdren 启动阶段会先在一个隐藏/极小的窗口上初始化 D3D 并 Present 一次。
+    // 若此刻就初始化 ImGui，窗口句柄与画布尺寸都会锁到那个不可见的窗口上
+    // （DisplaySize≈0 → ImGui 不产出任何顶点），游戏里永远看不到面板。
+    // 因此等真正的游戏窗口（尺寸正常且可见）出现后再初始化。
+    if (desc.BufferDesc.Width < 320 || desc.BufferDesc.Height < 200 ||
+        !IsWindowVisible(desc.OutputWindow)) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            wchar_t buf[192];
+            swprintf_s(buf, L"覆盖层：当前交换链 %ux%u 尚不可见，等待真正的游戏窗口",
+                       desc.BufferDesc.Width, desc.BufferDesc.Height);
+            Log::Info(buf);
+        }
+        return;
+    }
+
     if (FAILED(swap->GetDevice(__uuidof(ID3D11Device),
                                reinterpret_cast<void**>(&g_device))) || !g_device) {
         return;
     }
     g_device->GetImmediateContext(&g_context);
 
-    DXGI_SWAP_CHAIN_DESC desc{};
-    if (FAILED(swap->GetDesc(&desc))) return;
     g_hwnd = desc.OutputWindow;
 
     EnsureRenderTarget(swap);
