@@ -14,6 +14,7 @@ fn main() {
             commands::detect_game_dir,
             commands::verify,
             commands::init_baseline,
+            commands::launch_game,
             commands::apply_all,
             commands::check_patches,
             commands::list_catalog,

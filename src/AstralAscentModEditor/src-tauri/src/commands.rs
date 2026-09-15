@@ -77,16 +77,127 @@ pub fn detect_game_dir() -> Option<String> {
             // exe 放在游戏目录的上一级时也能命中。
             if let Some(parent) = dir.parent() {
                 candidates.push(parent.to_path_buf());
+                // 编辑器放在 tools\ 之类的子目录时再往上一级。
+                if let Some(grand) = parent.parent() {
+                    candidates.push(grand.to_path_buf());
+                }
             }
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd);
     }
+    candidates.extend(steam_candidates());
+    candidates.extend(epic_candidates());
+    candidates.extend(common_candidates());
     candidates
         .into_iter()
         .find(|dir| dir.join("Astral Ascent.exe").is_file())
         .map(|dir| dir.to_string_lossy().to_string())
+}
+
+/// 通过 `reg query` 读取注册表字符串值（不引入额外依赖）。
+fn reg_query_value(key: &str, value: &str) -> Option<String> {
+    let output = std::process::Command::new("reg")
+        .args(["query", key, "/v", value])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    for line in text.lines() {
+        if let Some(pos) = line.find("REG_SZ") {
+            let v = line[pos + "REG_SZ".len()..].trim();
+            if !v.is_empty() {
+                return Some(v.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Steam 库里的常见安装位置（含 HKCU 注册表里的 SteamPath 与 libraryfolders.vdf 中的其它库）。
+fn steam_candidates() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Some(p) = reg_query_value(r"HKCU\Software\Valve\Steam", "SteamPath") {
+        roots.push(PathBuf::from(p));
+    }
+    if let Ok(pf) = std::env::var("ProgramFiles(x86)") {
+        roots.push(PathBuf::from(pf).join("Steam"));
+    }
+    let mut out = Vec::new();
+    for root in roots {
+        let vdf = root.join("steamapps").join("libraryfolders.vdf");
+        if let Ok(text) = std::fs::read_to_string(&vdf) {
+            for line in text.lines() {
+                if let Some(path) = extract_vdf_path(line) {
+                    out.push(PathBuf::from(path).join("steamapps").join("common").join("Astral Ascent"));
+                }
+            }
+        }
+        out.push(root.join("steamapps").join("common").join("Astral Ascent"));
+    }
+    out
+}
+
+/// 从 libraryfolders.vdf 的一行里取出 `"path"  "D:\\SteamLibrary"` 的路径。
+fn extract_vdf_path(line: &str) -> Option<String> {
+    let t = line.trim();
+    if !t.starts_with("\"path\"") {
+        return None;
+    }
+    let parts: Vec<&str> = t.split('"').collect();
+    parts.get(3).map(|s| s.replace("\\\\", "\\"))
+}
+
+/// Epic 的常见安装位置（从启动器清单里读取 InstallLocation）。
+fn epic_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(pd) = std::env::var("ProgramData") {
+        let manifests = PathBuf::from(pd)
+            .join("Epic")
+            .join("EpicGamesLauncher")
+            .join("Data")
+            .join("Manifests");
+        if let Ok(entries) = std::fs::read_dir(&manifests) {
+            for entry in entries.flatten() {
+                if let Ok(text) = std::fs::read_to_string(entry.path()) {
+                    if !text.to_ascii_lowercase().contains("astral ascent") {
+                        continue;
+                    }
+                    if let Some(loc) = extract_epic_install(&text) {
+                        out.push(PathBuf::from(loc));
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(pf) = std::env::var("ProgramFiles") {
+        out.push(PathBuf::from(pf).join("Epic Games").join("Astral Ascent"));
+    }
+    out
+}
+
+fn extract_epic_install(text: &str) -> Option<String> {
+    let key = "\"InstallLocation\"";
+    let idx = text.find(key)?;
+    let rest = &text[idx + key.len()..];
+    let colon = rest.find(':')?;
+    let after = rest[colon + 1..].trim_start().strip_prefix('"')?;
+    let end = after.find('"')?;
+    Some(after[..end].replace("\\\\", "\\"))
+}
+
+/// 其它常见硬编码位置兜底。
+fn common_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for drive in ["C:", "D:", "E:", "F:"] {
+        out.push(PathBuf::from(format!("{drive}\\Program Files (x86)\\Steam\\steamapps\\common\\Astral Ascent")));
+        out.push(PathBuf::from(format!("{drive}\\SteamLibrary\\steamapps\\common\\Astral Ascent")));
+        out.push(PathBuf::from(format!("{drive}\\Games\\Astral Ascent")));
+    }
+    out
 }
 
 #[tauri::command]
@@ -192,6 +303,18 @@ pub fn init_baseline(game_dir: String) -> Result<VerifyReport, String> {
     let dir = ensure_game_dir(&game_dir)?;
     backup::init_baseline(&dir)?;
     verify(game_dir)
+}
+
+/// 应用修改后直接启动游戏。
+#[tauri::command]
+pub fn launch_game(game_dir: String) -> Result<String, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    let exe = dir.join("Astral Ascent.exe");
+    std::process::Command::new(&exe)
+        .current_dir(&dir)
+        .spawn()
+        .map_err(|e| format!("启动游戏失败：{e}"))?;
+    Ok("已启动 Astral Ascent，改动已生效".to_string())
 }
 
 /// 编辑器会触碰的全部数据文件（基础参数文件 + 新页面的数据文件）。

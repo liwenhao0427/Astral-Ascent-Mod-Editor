@@ -47,6 +47,57 @@
     "cursedTelescope", "neutralRoom", "ravenRoom", "forge", "eliteFight"];
   const SUMMON_ABILITY = "startBuff_randomNPCSummon";
 
+  // ── 社区 Mod 预设（【星界战士】MOD 里整理好的整份 Mod，按语义落点收录） ──
+  // tab 决定它出现在哪个页面的「社区 Mod 预设」卡片里；conflicts 说明与手动修改项的重叠。
+  // 应用顺序是「预设补丁先写、手动编辑后写」，所以同一格冲突时以手动值为准。
+  const COMMUNITY_PRESETS = [
+    { id: "arsenal_unlock1", tab: "weapons", name: "武器解锁条件全为 1",
+      desc: "把全部 66 项武器被动的解锁门槛压到 1（48 处实际改动）。",
+      conflicts: "与本页手动勾选的单项作用相同；同时启用时手动项优先。只想解锁部分武器，请用单项开关。" },
+    { id: "spellbook_cheap_flame_rain", tab: "spells", name: "一费火焰雨",
+      desc: "火焰雨（spell_57）的法力消耗改为 1。",
+      conflicts: "与本页对火焰雨（57）的手动法力值重叠；同时启用时以手动值为准。" },
+    { id: "roombalancing_less_resources", tab: "rooms", name: "资源精简（无羽毛 / 无望远镜 / 无限亚力）",
+      desc: "共 14 处房间权重与冷却调整：关掉羽毛房与望远镜房、放开亚力王国、取消部分冷却。",
+      conflicts: "与本页对同一房间权重的手动改动重叠；同时启用时以手动值为准。" },
+    { id: "modificatorsbook_curse_venom", tab: "enchants", name: "诅咒附魔变成附加毒液",
+      desc: "把两条诅咒附魔改成「附加毒液」，并调换触发时机（行 231 = 1 层、行 232 = 10 层）。",
+      conflicts: "与本页第 231 / 232 行的手动编辑重叠；同时启用时以手动编辑为准。" },
+    { id: "voidcatalyst_echo16", tab: "catalysts", name: "出门 16 回声",
+      desc: "灵体伙伴最高档的出门数量改为 15。",
+      conflicts: "与本页「灵体伙伴」出门数量输入框冲突；同时启用时以输入框为准。" },
+    { id: "voidcatalyst_echo_all", tab: "catalysts", name: "出门全回声（烧电脑）",
+      desc: "灵体伙伴最高档的出门数量改为 31。",
+      conflicts: "与本页「灵体伙伴」出门数量输入框、以及「出门 16 回声」预设冲突；同时启用时以输入框为准。" },
+    { id: "voidcatalyst_cheap", tab: "catalysts", name: "低价紫月（新档快速成型）",
+      desc: "把全部催化的各档解锁等级压到 1（109 处）。",
+      conflicts: "与本页勾选催化（同样把等级压到 1）作用重叠，重复启用无额外效果。" },
+    { id: "botanist_halo8", tab: "botanist", name: "八光环（遗物槽 +1）",
+      desc: "植物商人「更多力量！」每级遗物槽位由 1 改 2。",
+      conflicts: "与本页遗物槽位滑条、以及「八光环 + 刷新」预设冲突；同时启用时以滑条为准。" },
+    { id: "botanist_halo8_refresh", tab: "botanist", name: "八光环 + 赐福 / 诅咒无限刷新",
+      desc: "遗物槽位 2 + 赐福重掷 1000 + 诅咒望远镜重掷 100。",
+      conflicts: "与遗物槽位滑条、赐福 / 诅咒重掷输入框、以及「八光环」「赐福无限刷新」「诅咒房无限刷新」预设都重叠。" },
+    { id: "botanist_curse_refresh", tab: "botanist", name: "诅咒房无限刷新",
+      desc: "诅咒望远镜每级重掷次数 1 → 1000。",
+      conflicts: "与本页「诅咒望远镜重掷次数」输入框冲突；同时启用时以输入框为准。" },
+    { id: "botanist_blessing_refresh", tab: "botanist", name: "赐福无限刷新",
+      desc: "赐福菜单每级重掷次数 1 → 1000。",
+      conflicts: "与本页「赐福重掷次数」输入框冲突；同时启用时以输入框为准。" },
+    { id: "localisation_spell_rank", tab: "toggles", name: "法术排名显示",
+      desc: "给全部法术名追加品阶标注（T1 / T2 / T3 / NO）。", conflicts: "对应本页「法术排名显示」开关。" },
+    { id: "fightroom_happy_key", tab: "toggles", name: "快乐钥匙日食房",
+      desc: "重排战斗房波次并抬高连段权重。", conflicts: "对应本页「快乐钥匙日食房」开关。" },
+    { id: "hithandler_sword_no_circle", tab: "toggles", name: "灵剑增强（不含灵剑圈）",
+      desc: "灵剑命中算作法术命中。", conflicts: "对应本页「灵剑增强」（不含灵剑圈）。" },
+    { id: "hithandler_sword_with_circle", tab: "toggles", name: "灵剑增强（含灵剑圈）",
+      desc: "灵剑与灵剑圈命中都算作法术命中。", conflicts: "对应本页「灵剑增强」（含灵剑圈）。" },
+    { id: "hithandler_venom8x", tab: "toggles", name: "8 倍毒液伤害",
+      desc: "毒液每跳伤害 4 → 32。", conflicts: "对应本页「毒液伤害」输入框。" },
+  ];
+  const BASE_PRESET_IDS = ["localisation_spell_rank", "fightroom_happy_key",
+    "hithandler_sword_no_circle", "hithandler_sword_with_circle"];
+
   // ── 页面状态 ──────────────────────────────────────────
   const page = {
     toggles: { rank: false, happy: false, sword: false, circle: true, venom: null },
@@ -57,6 +108,7 @@
     cats: new Set(),      // ability
     summon: null,         // 灵体伙伴出门数量
     botanist: { blessing: null, telescope: null, relic: null },
+    community: new Set(), // 已启用的社区 Mod 预设 id
   };
 
   let catalog = null;
@@ -73,12 +125,7 @@
     `${TRIGGER[e.trigger] || e.trigger || "—"} · ${COND[e.cond] || e.cond || "—"} · 值 ${e.value} · 行 #${e.row}`;
 
   async function preloadPresets() {
-    const names = [
-      "localisation_spell_rank",
-      "fightroom_happy_key",
-      "hithandler_sword_no_circle",
-      "hithandler_sword_with_circle",
-    ];
+    const names = [...new Set(BASE_PRESET_IDS.concat(COMMUNITY_PRESETS.map((p) => p.id)))];
     await Promise.all(names.map(async (n) => {
       try {
         presets[n] = await (await fetch(`presets/${n}.json`)).json();
@@ -86,6 +133,62 @@
         console.error("预设加载失败", n, err);
       }
     }));
+  }
+
+  // ── 社区 Mod 预设卡片（注入到对应页面顶部） ───────────────
+  function buildCommunityCards() {
+    const byTab = {};
+    for (const p of COMMUNITY_PRESETS) {
+      if (p.tab === "toggles") continue;
+      (byTab[p.tab] = byTab[p.tab] || []).push(p);
+    }
+    for (const tab of Object.keys(byTab)) {
+      const view = $("view-" + tab);
+      if (!view) continue;
+      const old = view.querySelector(".community-card");
+      if (old) old.remove();
+      const card = el("div", "card community-card");
+      card.innerHTML =
+        `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD）</h2></div>` +
+        `<p class="hint">收录社区整理好的整份 Mod，按语义落点写入对应数据文件。勾选即启用；` +
+        `若与下面的手动修改项重叠，应用时以<b>手动值</b>为准（预设先写、手动后写），并在每条下标注冲突。</p>`;
+      const list = el("div", "community-list");
+      for (const p of byTab[tab]) {
+        const row = el("div", "community-row" + (page.community.has(p.id) ? " on" : ""));
+        const label = el("label", "check-label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = page.community.has(p.id);
+        const name = el("span", "community-name");
+        name.textContent = p.name;
+        label.append(cb, name);
+        const desc = el("div", "community-desc");
+        desc.textContent = p.desc;
+        const conflict = el("div", "community-conflict");
+        conflict.textContent = "冲突：" + p.conflicts;
+        cb.addEventListener("change", () => {
+          if (cb.checked) page.community.add(p.id);
+          else page.community.delete(p.id);
+          row.classList.toggle("on", cb.checked);
+          E.updateDirty();
+        });
+        row.append(label, desc, conflict);
+        list.append(row);
+      }
+      card.append(list);
+      view.prepend(card);
+    }
+    // 快速开关页本身已是一等的社区 Mod 开关，加一句说明即可。
+    const tg = $("view-toggles");
+    if (tg && !tg.querySelector(".community-note")) {
+      const note = el("div", "card community-note");
+      note.innerHTML =
+        `<p class="hint">说明：本页四个开关对应社区 Mod「法术排名显示 / 快乐钥匙日食房 / 灵剑增强 / 8 倍毒液伤害」。` +
+        `其余社区 Mod（武器解锁、一费火焰雨、资源精简、诅咒附魔附加毒液、出门催化系列、八光环与刷新）` +
+        `已按语义拆分，分别放在对应页面顶部的「社区 Mod 预设」卡片中。</p>`;
+      tg.append(note);
+    }
+    E.updateDirty();
   }
 
   // ── 通用小组件 ────────────────────────────────────────
@@ -625,6 +728,10 @@
         ],
       });
     }
+    // 社区 Mod 预设（快速开关那四个由上面的 t.* 处理，这里只加其它页面的）。
+    for (const id of page.community) {
+      if (presets[id]) out.push(presets[id]);
+    }
     return out;
   }
 
@@ -667,6 +774,7 @@
     if (t.venom !== null) n++;
     n += page.weapons.size + page.spells.size + page.rooms.size + page.enchants.size;
     n += page.cats.size + (page.summon !== null ? 1 : 0);
+    n += page.community.size;
     for (const k of ["blessing", "telescope", "relic"]) {
       if (page.botanist[k] !== null) n++;
     }
@@ -683,6 +791,7 @@
       cats: [...page.cats],
       summon: page.summon,
       botanist: { ...page.botanist },
+      community: [...page.community],
     };
   }
 
@@ -696,6 +805,7 @@
       Object.entries(saved.enchants || {}).forEach(([k, v]) => page.enchants.set(Number(k), v));
       (saved.cats || []).forEach((k) => page.cats.add(k));
       page.summon = saved.summon ?? null;
+      (saved.community || []).forEach((id) => page.community.add(id));
       if (saved.botanist) Object.assign(page.botanist, saved.botanist);
       // 界面复选框同步（目录加载后再由 build* 使用 page 状态）。
       $("tgRank").checked = page.toggles.rank;
@@ -720,6 +830,7 @@
     syncToggles();
     syncBotanist();
     encFilter();
+    buildCommunityCards();
   };
   E.pages.patches = patches;
   E.pages.edits = edits;

@@ -30,10 +30,11 @@
 - 资源：`Assets.dat`（约 1.6GB）是 Chowdren 的打包资源（偏移+长度索引 + 原始纹理/音频块）。根目录大量 `*.json` 是 Construct 的 `{"c2array":...}` / `{"c2dictionary":...}` 格式。
 - 数据加载：exe 仅按字面文件名读取约 20 个根目录 JSON（本地化、按键、对话、`array_botanist.json` 等），其余为调试导出、改磁盘文件无效；数值/逻辑改动需运行时补丁。
 - 游戏自带 Mod 系统：`mods.txt` + `overrides` + Steam 创意工坊，目前仅支持贴图替换（官方 Modding Tool）。
-- Mod 路线：`src/AstralAscentModLoader` 编译出的 `version.dll` 作为代理加载器（BepInEx 等价物），用 MinHook 内联挂钩；数据覆盖走 `mods/overrides/`（类 Hades ModImport）。逻辑类功能用 AOB 特征码定位后挂钩。
-- 本机工具链：VS2022 Community（MSVC x64，`cl.exe`）、MinHook（`E:\project\.tools\MinHook`）、Ghidra、x64dbg、Cheat Engine、Procmon/ProcExp、Extreme Injector。
-- 构建：运行 `scripts\build-AstralAscentModLoader.bat`，产物在 `build\AstralAscentModLoader\`，随后复制到游戏根目录（AGENTS 要求编译后同步复制）。
-- 面板/UI：本项目为原生 C++。已实现局内面板：挂钩 DXGI `Present`（`src/AstralAscentModLoader/src/overlay`）+ ImGui（`third_party/imgui`），`F1` 开关，含内存扫描器（`src/scan`）。新增常驻 UI 前先与用户确认。
+- Mod 路线：**只保留局外 Mod 编辑器** `src/AstralAscentModEditor`（Tauri/Rust + 静态前端），直接读写游戏根目录的 Construct 数据文件；写入前自动备份到 `mods/backup/`、可一键还原。
+- 已移除的能力：`src/AstralAscentModLoader`（version.dll 代理 + MinHook + DXGI/ImGui 局内面板）连同 `third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides` 一并删除，避免 `mods/overrides` 遮蔽编辑器对根目录文件的修改；游戏内不再有任何自绘面板。
+- 本机工具链：VS2022 Community（MSVC x64，`cl.exe`）、Rust/Cargo（`%USERPROFILE%\.cargo\bin`）、Python 3.10、Ghidra、x64dbg、Cheat Engine、Procmon/ProcExp。
+- 构建：编辑器用 `cargo build --release`（工作目录 `src/AstralAscentModEditor/src-tauri`），产物 `target\release\astral-ascent-mod-editor.exe` 复制为游戏根目录的 `AstralAscentModEditor.exe`（已含打包进二进制的前端）。
+- 社区 Mod 素材：`【星界战士】MOD/` 是社区整理版原始文件（只读参考，不入库），由 `scripts/mod_semantics.py` 按语义键提取，`scripts/build-presets.py` 生成编辑器的「快速开关 / 社区预设」补丁。
 - 反编译：优先用 Ghidra 输出可读、可分模块的形式，避免单文件大段线性反汇编。
 - 详细分析见 `docs/引擎与数据分析.md`。
 

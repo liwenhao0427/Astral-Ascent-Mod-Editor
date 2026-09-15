@@ -1,56 +1,29 @@
 # Astral Ascent Mod 修改内容说明
 
-## 使用方式（原生 version.dll 加载器）
+## 使用方式（局外 Mod 编辑器）
 
-1. 运行 `scripts\build-AstralAscentModLoader.bat` 生成 `build\AstralAscentModLoader\version.dll`，复制到游戏根目录（与 `Astral Ascent.exe` 同级）。
-2. 数据补丁放在 `mods\patches\`，运行 `python scripts\apply-mods.py` 生成 `mods\overrides\`。
-3. 启动游戏即生效。删除 `version.dll` 与 `mods\` 即完全还原，游戏原始文件零改动。
+1. 运行游戏根目录的 `AstralAscentModEditor.exe`（Tauri 应用，客户侧零安装）。
+2. 选择游戏根目录（启动时会自动尝试当前目录、Steam / Epic 常见安装位置）；点「校验」读取当前数据。
+3. 在左侧各页调整要改的内容，点底部「应用修改」写入游戏根目录的数据文件；「应用修改并启动」会在写入后直接启动游戏。
+4. 每次应用前自动备份到 `mods/backup/`，可用「还原全部」一键回到原始版本。改动重开游戏后生效。
 
-说明：`mods/patches` 是补丁源（随 Mod 分发），`mods/overrides` 是生成物。游戏版本更新后，重新运行一次 `apply-mods.py` 即可把补丁合并到新数据上（版本容忍）。
+说明：本工具是唯一的修改途径，直接改写游戏根目录的 Construct 数据文件，不再需要游戏内注入。原先的 `version.dll` 加载器、`mods/patches`、`mods/overrides` 已全部移除（`mods/overrides` 会遮蔽对根目录文件的修改）。
 
 ## 当前包含的 Mod
 
-### 1. Astral Ascent Mod Loader v0.6.0（加载器 + 局内面板）
+### 1. 已移除：Astral Ascent Mod Loader（version.dll 加载器 + 局内 ImGui 面板）
 
-- 代理 `version.dll`，被游戏加载后安装文件挂钩。
-- 把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。
-- **局内控制面板**：挂钩 DXGI `Present` + ImGui 绘制，`F1` 显示/隐藏，按《Mod 开发 AI 执行指南》§6 布局重做：
-  - 自绘标题栏（可拖动、右上角关闭）。
-  - **左侧竖排导航**（概览 / 内存扫描 / 收藏数值 / 数值调整 / 功能开关 / 关于）。
-  - 顶部**状态条**：扫描结果数、收藏数、数据覆盖开关。
-  - 内容一律装进**卡片**，每张卡片带灰色脚注说明边界与副作用。
-  - 底部**缩放条**：0.6x ~ 2.5x 与重置（同时缩放字体与间距）。
-  - **危险操作二次确认**（清空扫描结果 / 清空全部收藏），并说明不影响游戏本体与存档。
-  - **内存扫描**页：Int32/Float 首次扫描 + 未变/变化/变大/变小/等于 过滤、写入全部、逐条写入与收藏。
-  - **收藏数值**页：实时读取、写入、删除、清空。
-  - **数值调整**页（B1/B2/B6）：直接编辑并落盘关键数值——角色初始生命/法力上限、小宝箱水晶与钥匙、关卡结算水晶上下限、抽奖水晶、羽毛出现概率、商店法术与遗物价格、碎片祭坛价格。点「写入补丁并重新生成覆盖文件」会写 `mods/patches` 并调用 `scripts/apply-mods.py` 重建 `mods/overrides`，**重开游戏后生效**（游戏的数据表只在启动时读一次）。
-  - **功能开关**页：数据文件覆盖总开关；引擎调试台开关（写 `mods/loader.ini` → 加载器在游戏读取环境变量前设 `CHOWDREN_SHOW_DEBUGGER=1`）；一键打开加载器日志控制台；无限冲刺/无敌/零冷却/快速重试等待定位地址后接线。
-  - **关于**页：版本、热键、日志、环境变量与目录说明。
-- **中文字体**：面板启动时依次尝试 游戏目录 `fonts\` 下的 TrueType 中文字体 → 系统思源黑体/黑体/微软雅黑/宋体，找到即用。
-- **异常可见化**：ImGui 全部断言改写进 `aa_ModLoader.log`（Release 下 `assert()` 会弹可关闭的 CRT 对话框，且看不到断言内容）。
-- **稳定性**：Present/ResizeBuffers 双挂钩；挂钩安装用 `CreateThread` 延后 200ms（避开 DllMain 加载器锁）；设备丢失时重建渲染资源；RTV 释放后自动重建；渲染回调整体 try/catch。
-- 日志：`aa_ModLoader.log`；设 `AA_MODLOADER_DEBUG=1` 会记录游戏读取的所有 `.json`（用于盘点可改数据）。
+- 原实现：`version.dll` 代理 + MinHook + DXGI `Present` 挂钩 + ImGui 局内面板（`F1`），并把 `mods/overrides/` 同名文件重定向给游戏读取。
+- 移除原因：编辑器改为直接写游戏根目录后，`mods/overrides` 会遮蔽编辑器的修改；游戏内面板也不再需要。
+- 已删除：`src/AstralAscentModLoader`、`third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides`、游戏根目录的 `version.dll`。
+- 保留的日志开关能力：若日后仍需引擎调试台，可在启动游戏前设置环境变量 `CHOWDREN_SHOW_DEBUGGER=1`（编辑器不再代设）。
 
-### 2. 初始属性调整（数据补丁）
-
-- 补丁：`mods/patches/array_playerstartingvalues.json`
-- 内容：初始生命上限 999、法力上限 10。
-
-### 3. 收益调整（数据补丁）
-
-- 补丁：`mods/patches/dictionary_globalvalues.json`
-- 内容：小宝箱水晶 100；关卡结算水晶 500~600；升级奖励羽毛必定出现。
-
-### 4. 主菜单文案示例（数据覆盖）
-
-- 覆盖：`mods/overrides/dictionary_localisation_chinese_simplified.json`（主菜单"开始游戏"改为"模组测试启动"，用于验证覆盖机制）
-
-### 5. 磁石战士 Mod 编辑器 v0.5.0（局外数据 Mod 编辑器）
+### 2. 磁石战士 Mod 编辑器 v0.6.0（局外数据 Mod 编辑器）
 
 - 位置：`src/AstralAscentModEditor/`（Tauri 应用，客户侧零安装）。直接改写游戏根目录的 Construct 数据文件，写入前自动备份、可一键还原。
 - v0.5.0 起界面按 `docs/编辑器UI原型.html` 重构：原来的「功能模组 + 单项修改」两页合并为七个**数据 Mod 页面**，
   条目全部在打开时从当前游戏数据实时读取（`list_catalog`），改动按「原版值 → 新值」写入，取消即自动还原成原版。
-  - **快速开关**：原 Mod 的整体功能（法术排名显示 / 快乐钥匙日食房 / 灵剑增强 / 毒液伤害），
+  - **快速开关**：社区 Mod 的整体功能（法术排名显示 / 快乐钥匙日食房 / 灵剑增强 / 8 倍毒液伤害），
     走语义补丁（`ui/presets/*.json`），不再整表回退。
   - **武器解锁**：66 项武器被动，开关即把解锁门槛压到 1。
   - **法术调整**：按法术名直接改**法力消耗**，改回原版值即自动还原。
@@ -59,10 +32,15 @@
     「品质 · 元素 · 效果」显示（如 `普通 · 火 · 附加灼烧`），并支持按**品质 / 元素 / 效果**三维下拉筛选 + 名称搜索 + 只看已修改。
   - **出门催化**：勾选即把该催化的解锁等级全部压到 1（效果数值保持原版）；「灵体伙伴」可另设出门数量。
   - **植物商人**：遗物槽位每级数值、赐福重掷次数、诅咒望远镜重掷次数。
+  - **社区 Mod 预设**：各页顶部收录 `【星界战士】MOD/` 里整理好的整份社区 Mod（武器解锁全 1、一费火焰雨、
+    资源精简、诅咒附魔变附加毒液、出门 16 / 全回声、低价紫月、八光环与赐福 / 诅咒无限刷新），勾选即套用；
+    每条标注与手动修改项的冲突，重叠时以手动值为准。
   - **基础数值**：角色与资源的常规数值，来自 `params` 参数表。
-  - 底部「应用修改」统一写入，写入前自动备份，可整体还原；界面状态存 `mods/editor_state.json`，下次启动还原。
+  - 底部「应用修改」写入并弹出结果说明；「应用修改并启动」写入后直接启动游戏。写入前自动备份，可整体还原；
+    界面状态存 `mods/editor_state.json`，下次启动还原。
 - 说明：条目由后端 `catalog.rs` 从**原始备份**读取（没有备份才退回当前文件），保证应用修改后页面上的原版值不会漂移；
   取消勾选的编辑会通过「未选中文件回到原版」机制干净还原。详细分析见 `docs/社区Mod逐项分析.md`。
+
 
 ### 待实现
 
@@ -71,6 +49,19 @@
 ## 更新记录
 
 ### 2026-09-15
+
+- 编辑器 v0.6.0：修复「应用修改」点了没反应，并补上启动与预设能力。
+  - **修复应用无反应**：`ui/app.js` 里 `const resetFiles = resetFiles();` 的局部变量遮蔽了同名函数，
+    触发 `ReferenceError`（TDZ）且发生在 `try` 之外，异常被静默吞掉；已改名并加全局 `error`/`unhandledrejection` 兜底。
+  - **结果弹窗**：应用修改 / 建立基准 / 启动游戏的结果改为弹窗明确提示（成功、跳过项、警告、失败原因）。
+  - **应用修改并启动**：新增按钮与后端命令 `launch_game`，写入后直接启动 `Astral Ascent.exe`。
+  - **自动定位游戏目录**：`detect_game_dir` 支持当前目录、上一级 / 上两级、`HKCU\Software\Valve\Steam` 的 SteamPath 与
+    `libraryfolders.vdf` 的其它库、Epic 启动器清单的 `InstallLocation`、以及常见盘符的默认安装路径。
+  - **移除游戏内面板**：按用户决定彻底移除 `version.dll` 加载器（`src/AstralAscentModLoader`、`third_party/imgui`、
+    构建脚本 `build-AstralAscentModLoader.bat`、`apply-mods.py`、`mods/patches`、`mods/overrides` 与游戏根目录 `version.dll`），
+    避免 `mods/overrides` 遮蔽编辑器对根目录文件的修改；编辑器成为唯一修改途径。
+  - **社区 Mod 预设**：把 `【星界战士】MOD/` 的整份社区 Mod 按语义落点重新收录（`scripts/build-presets.py` 重新生成 16 个补丁），
+    放在对应页面顶部的「社区 Mod 预设」卡片里，勾选即套用，并逐条标注与手动修改项的冲突（重叠时手动值优先）。
 
 - 编辑器 v0.5.0：按 `docs/编辑器UI原型.html` 重构界面，用七个数据 Mod 页面替换原来的「功能模组 + 单项修改」两页。
   - 新增 `src-tauri/src/catalog.rs`：从游戏原始数据实时提取条目（武器 66 / 法术 ~200 / 房间 / 附魔 ~170 /

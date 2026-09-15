@@ -38,6 +38,7 @@
     hydrate: () => {},
     persist: () => {},
     setCatalog: () => {},
+    exportState: () => ({}),
   };
 
   const $ = (id) => document.getElementById(id);
@@ -61,6 +62,27 @@
     el.className = "toast show" + (kind ? " " + kind : "");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (el.className = "toast"), 3600);
+  }
+
+  // 结果弹窗：应用/启动这类关键操作必须给出明确反馈（成功或失败都可见）。
+  function showResult(title, lines, kind) {
+    const mask = $("resultMask");
+    if (!mask) {
+      toast([title].concat(lines || []).join(" "), kind);
+      return;
+    }
+    $("resultTitle").textContent = title;
+    $("resultTitle").className = "result-title" + (kind ? " " + kind : "");
+    $("resultBody").innerHTML = (lines || []).map((t) => `<p>${escapeHtml(String(t))}</p>`).join("");
+    mask.classList.add("show");
+  }
+
+  function escapeHtml(text) {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "<br />");
   }
 
   const fmtTime = (s) => (s ? new Date(s * 1000).toLocaleString() : "-");
@@ -374,39 +396,47 @@
   async function doVerifyBaseline() {
     try {
       await invoke("init_baseline", { gameDir: state.gameDir });
-      toast("基准已建立，原始文件已备份", "ok");
       await verify();
+      showResult("基准已建立", ["已记录当前游戏数据的原值，并备份了原始文件。"], "ok");
     } catch (err) {
-      toast(String(err), "bad");
+      console.error(err);
+      showResult("建立基准失败", [String(err)], "bad");
     }
   }
 
-  async function doApply() {
+  async function doApply(launch = false) {
     if (!state.gameDir) {
-      toast("请先选择游戏目录", "bad");
+      showResult("无法应用", ["请先选择游戏根目录。"], "bad");
       return;
     }
     if (!state.report?.has_baseline) {
       await doVerifyBaseline();
       return;
     }
-    const values = collectValues();
-    const patches = pages.patches();
-    const edits = pages.edits();
-    const resetFiles = resetFiles();
+    // 注意：这里先收集数据。任何一处抛错都要能看见，不能再让异常静默吞掉。
+    let values;
+    let patches;
+    let edits;
+    let reset;
+    try {
+      values = collectValues();
+      patches = pages.patches();
+      edits = pages.edits();
+      reset = resetFiles();
+    } catch (err) {
+      console.error(err);
+      showResult("准备数据出错", [String(err)], "bad");
+      return;
+    }
     setStatus("正在写入…");
     try {
       const result = await invoke("apply_all", {
         gameDir: state.gameDir,
         values,
         patches,
-        resetFiles,
+        resetFiles: reset,
         edits,
       });
-      const extra = result.warnings?.length ? `（${result.warnings.length} 条提示）` : "";
-      toast(result.message + extra, result.warnings?.length ? "warn" : "ok");
-      setStatus(result.message, "ok");
-      if (result.warnings?.length) console.warn(result.warnings);
       // 落盘页面状态，下次启动按界面还原。
       try {
         await invoke("save_editor_state", { gameDir: state.gameDir, state: pages.exportState() });
@@ -414,9 +444,32 @@
         console.error(err);
       }
       await verify();
+
+      const lines = [`已写入 ${result.written} 处改动，重开游戏后生效。`];
+      if (result.backup_id) lines.push(`改动前已自动备份：${result.backup_id}`);
+      if (result.skipped?.length) {
+        const shown = result.skipped.slice(0, 8).join("、");
+        lines.push(`跳过 ${result.skipped.length} 项（当前版本无此键）：${shown}${result.skipped.length > 8 ? " …" : ""}`);
+      }
+      if (result.warnings?.length) lines.push("提示：" + result.warnings.join("；"));
+      showResult(launch ? "应用成功，正在启动游戏" : "应用成功", lines, result.warnings?.length ? "warn" : "ok");
+      setStatus(result.message, "ok");
+      if (result.warnings?.length) console.warn(result.warnings);
+      if (launch) await launchGame();
     } catch (err) {
-      toast(String(err), "bad");
+      console.error(err);
+      showResult("应用失败", [String(err)], "bad");
       setStatus(String(err), "bad");
+    }
+  }
+
+  async function launchGame() {
+    try {
+      const msg = await invoke("launch_game", { gameDir: state.gameDir });
+      setStatus(msg, "ok");
+    } catch (err) {
+      console.error(err);
+      showResult("启动游戏失败", [String(err)], "bad");
     }
   }
 
@@ -504,10 +557,25 @@
 
   $("btnBrowse").addEventListener("click", pickDirectory);
   $("btnVerify").addEventListener("click", verify);
-  $("btnApply").addEventListener("click", doApply);
+  $("btnApply").addEventListener("click", () => doApply(false));
+  $("btnApplyLaunch").addEventListener("click", () => doApply(true));
   $("btnRestoreAll").addEventListener("click", doRestoreAll);
   $("btnInitBaseline").addEventListener("click", doInitBaseline);
   $("btnCreateBackup").addEventListener("click", doCreateBackup);
   $("btnReveal").addEventListener("click", doReveal);
   $("gamePath").addEventListener("change", verify);
+  $("resultOk").addEventListener("click", () => $("resultMask").classList.remove("show"));
+  $("resultMask").addEventListener("click", (e) => {
+    if (e.target === $("resultMask")) $("resultMask").classList.remove("show");
+  });
+
+  // 兜底：任何未捕获的异常/拒绝都要让用户看见，不能再出现「点了没反应」。
+  window.addEventListener("error", (e) => {
+    console.error(e.error || e.message);
+    showResult("界面出错", [String(e.message || e.error)], "bad");
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    console.error(e.reason);
+    showResult("界面出错", [String(e.reason)], "bad");
+  });
 })();

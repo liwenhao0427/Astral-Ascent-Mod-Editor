@@ -1,0 +1,11 @@
+{
+ "id": "spellbook_cheap_flame_rain",
+ "target": "dictionary_spellbook.json",
+ "changes": [
+  [
+   "/data/spell_57",
+   "Anim_CSPELL_1| 0 | 1 ||6 | |+|4||fire|155|1-9",
+   "Anim_CSPELL_1| 0 | 2 ||6 | |+|4||fire|155|1-9"
+  ]
+ ]
+}

@@ -23,9 +23,12 @@
 /steam_settings/
 /Decompiled/
 
-# Mod 运行时生成的覆盖文件（补丁源在 mods/patches，已跟踪）
+# Mod 运行时生成的文件（加载器已移除，保留忽略以防旧目录残留）
 /mods/overrides/
 /modlist.txt
+
+# 社区 Mod 原始素材（只读参考，不入库）
+/【星界战士】MOD/
 
 # 临时提交信息
 .tmp_commit_msg.txt
@@ -33,7 +36,7 @@
 # Rust / Tauri 构建产物
 /src/AstralAscentModEditor/src-tauri/target/
 
-# 编辑器与加载器运行时生成
+# 编辑器运行时生成
 /mods/backup/
 /mods/baseline.json
 /mods/loader.ini

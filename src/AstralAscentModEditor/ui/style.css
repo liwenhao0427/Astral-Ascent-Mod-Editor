@@ -265,6 +265,15 @@ html, body {
 .enc-summary { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .enc-edit-btn { flex: none; }
 
+/* ── 社区 Mod 预设 ─────────────────────── */
+.community-card { border-color: rgba(224, 180, 92, .25); }
+.community-list { display: flex; flex-direction: column; gap: 8px; }
+.community-row { padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.community-row.on { border-color: rgba(224, 180, 92, .45); background: rgba(224, 180, 92, .05); }
+.community-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.community-desc { color: var(--dim); font-size: 12px; margin-top: 3px; line-height: 1.5; }
+.community-conflict { color: var(--warn); font-size: 11px; margin-top: 4px; line-height: 1.5; }
+
 /* ── 快速开关 / 植物商人 行 ─────────────── */
 .card-desc { color: var(--dim); font-size: 12px; line-height: 1.6; margin: 0; }
 .card-desc b { color: var(--text-body); }
@@ -301,6 +310,14 @@ html, body {
 .m-orig { color: var(--text-body); font-size: 12px; }
 .m-note { color: var(--dim); font-size: 11px; margin: 10px 0 0; line-height: 1.5; }
 .m-foot { display: flex; justify-content: space-between; margin-top: 16px; gap: 8px; }
+
+/* ── 结果弹窗 ───────────────────────────── */
+.result-title.ok { color: var(--ok); }
+.result-title.warn { color: var(--warn); }
+.result-title.bad { color: var(--danger); }
+.result-body { color: var(--text-body); font-size: 13px; line-height: 1.7; margin: 6px 0 0; }
+.result-body p { margin: 0 0 8px; }
+.result-body p:last-child { margin-bottom: 0; }
 
 /* ── 小号按钮 / 行内链接 / 等宽文本 ─────── */
 .btn.sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
