@@ -196,3 +196,48 @@ pub fn restore_param_to_baseline(game_dir: &Path, baseline: &Baseline, id: &str)
     }
     game_data::save(game_dir, def.file, &root).is_ok()
 }
+
+/// 原始文件副本的位置（mods/backup/initial/<file>）。
+pub fn initial_file(game_dir: &Path, file: &str) -> PathBuf {
+    backup_dir(game_dir).join(INITIAL_ID).join(file)
+}
+
+/// 需要时把游戏当前文件补进 initial 备份（首次应用新功能时该文件可能还没被备份过）。
+pub fn ensure_initial_file(game_dir: &Path, file: &str) -> Result<(), String> {
+    let target = initial_file(game_dir, file);
+    if target.is_file() {
+        return Ok(());
+    }
+    let source = game_data::data_path(game_dir, file);
+    if !source.is_file() {
+        return Err(format!("游戏目录里找不到 {file}"));
+    }
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建备份目录失败：{e}"))?;
+    }
+    fs::copy(&source, &target).map_err(|e| format!("备份 {file} 失败：{e}"))?;
+    Ok(())
+}
+
+/// 读取「原始版本」内容：优先用 initial 备份，没有才退回游戏当前文件。
+///
+/// 所有写入都以它为基础重新计算，这样取消勾选某项功能时也能干净地回到原版。
+pub fn load_source(game_dir: &Path, file: &str) -> Result<serde_json::Value, String> {
+    let initial = initial_file(game_dir, file);
+    if initial.is_file() {
+        let text = fs::read_to_string(&initial).map_err(|e| format!("读取原始备份失败：{e}"))?;
+        return serde_json::from_str(&text).map_err(|e| format!("解析原始备份失败：{e}"));
+    }
+    game_data::load(game_dir, file)
+}
+
+/// 判断某文件当前是否已偏离原始版本。
+pub fn is_modified(game_dir: &Path, file: &str) -> bool {
+    let Ok(current) = game_data::load(game_dir, file) else {
+        return false;
+    };
+    let Ok(source) = load_source(game_dir, file) else {
+        return false;
+    };
+    current != source
+}

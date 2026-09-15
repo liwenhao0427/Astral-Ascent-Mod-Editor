@@ -1,4 +1,4 @@
-// 星界战士 Mod 编辑器 —— 前端逻辑（纯静态，通过 Tauri 命令访问后端）。
+// 磁石战士 Mod 编辑器 —— 前端逻辑（纯静态，通过 Tauri 命令访问后端）。
 (function () {
   "use strict";
 
@@ -8,12 +8,16 @@
   const state = {
     gameDir: "",
     report: null,
-    edits: {},          // id -> 数值
-    groupEnabled: {},   // 分组标题 -> 是否启用
+    edits: {},           // 参数 id -> 数值
+    groupEnabled: {},    // 参数分组 -> 是否启用
     backups: [],
+    manifest: null,      // 功能清单
+    patches: {},         // 功能 id -> 补丁内容
+    activeFeatures: [],  // 当前已生效的功能
+    choice: {},          // 独占组名 -> 选中的功能 id（空串表示原版）
+    toggles: {},         // 独立功能 id -> 是否勾选
   };
 
-  // ── 小工具 ─────────────────────────────────────────────
   const $ = (id) => document.getElementById(id);
 
   function setStatus(text, kind) {
@@ -34,29 +38,15 @@
     el.textContent = text;
     el.className = "toast show" + (kind ? " " + kind : "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (el.className = "toast"), 3200);
+    toastTimer = setTimeout(() => (el.className = "toast"), 3600);
   }
 
-  function fmtTime(secs) {
-    if (!secs) return "-";
-    return new Date(secs * 1000).toLocaleString();
-  }
-
-  function fmtNumber(v, isInt) {
-    if (v === null || v === undefined) return "?";
-    if (isInt) return String(Math.round(v));
-    return String(Math.round(v * 10000) / 10000);
-  }
-
-  function num(text) {
-    const value = Number(text);
-    return Number.isFinite(value) ? value : null;
-  }
-
-  const same = (a, b) => {
-    if (a === null || a === undefined || b === null || b === undefined) return false;
-    return Math.abs(a - b) < 1e-6;
-  };
+  const fmtTime = (s) => (s ? new Date(s * 1000).toLocaleString() : "-");
+  const fmtNumber = (v, isInt) =>
+    v === null || v === undefined ? "?" : isInt ? String(Math.round(v)) : String(Math.round(v * 10000) / 10000);
+  const num = (t) => (Number.isFinite(Number(t)) ? Number(t) : null);
+  const same = (a, b) =>
+    a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) < 1e-6;
 
   // ── 导航 ───────────────────────────────────────────────
   document.querySelectorAll(".nav-item").forEach((item) => {
@@ -69,9 +59,9 @@
     });
   });
 
-  // ── 游戏目录 ───────────────────────────────────────────
+  // ── 游戏目录与校验 ─────────────────────────────────────
   async function pickDirectory() {
-    const picked = await dialog.open({ directory: true, multiple: false, title: "选择 Astral Ascent 游戏根目录" });
+    const picked = await dialog.open({ directory: true, multiple: false, title: "选择游戏根目录" });
     if (typeof picked === "string") {
       $("gamePath").value = picked;
       await verify();
@@ -90,9 +80,9 @@
       console.error(err);
     }
     setBadge("请选择游戏目录", "warn");
+    renderFeatures();
   }
 
-  // ── 校验 ───────────────────────────────────────────────
   async function verify() {
     const dir = $("gamePath").value.trim();
     if (!dir) {
@@ -104,7 +94,6 @@
     try {
       const report = await invoke("verify", { gameDir: dir });
       state.report = report;
-      // 保留用户已输入但未应用的编辑
       for (const p of report.params) {
         if (!(p.id in state.edits)) state.edits[p.id] = p.current;
         if (!(p.group in state.groupEnabled)) state.groupEnabled[p.group] = true;
@@ -112,35 +101,179 @@
       renderParams();
       renderFiles();
       renderBadge(report);
-      renderBaselineInfo(report);
+      $("baselineInfo").textContent = report.has_baseline
+        ? "已初始化；重新初始化会以当前数据重建基准"
+        : "尚未初始化，点右侧按钮建立基准并备份";
       setStatus(report.message, report.ok ? "ok" : "");
+      updateApplyButton();
       loadBackups();
+      await loadManifest();
+      await syncFeatureState();
     } catch (err) {
       state.report = null;
       renderParams();
       renderFiles();
+      renderFeatures();
       setBadge("校验失败", "bad");
       setStatus(String(err), "bad");
     }
   }
 
   function renderBadge(report) {
-    if (!report.has_baseline) {
-      setBadge("未初始化基准", "warn");
-    } else if (!report.ok) {
-      setBadge(`部分键缺失（${report.missing.length}）`, "warn");
-    } else {
-      setBadge("数据文件匹配", "ok");
+    if (!report.has_baseline) setBadge("未初始化基准", "warn");
+    else if (!report.ok) setBadge(`部分键缺失（${report.missing.length}）`, "warn");
+    else setBadge("数据文件匹配", "ok");
+  }
+
+  // ── 功能模组 ───────────────────────────────────────────
+  async function loadManifest() {
+    if (state.manifest) return;
+    const manifest = await (await fetch("presets/manifest.json")).json();
+    state.manifest = manifest;
+    await Promise.all(
+      manifest.features.map(async (f) => {
+        state.patches[f.id] = await (await fetch(`presets/${f.id}.json`)).json();
+        if (!(f.id in state.toggles)) state.toggles[f.id] = false;
+      })
+    );
+  }
+
+  async function syncFeatureState() {
+    if (!state.gameDir || !state.manifest) return;
+    const payloads = Object.values(state.patches);
+    try {
+      const active = await invoke("check_patches", { gameDir: state.gameDir, patches: payloads });
+      state.activeFeatures = active;
+    } catch (err) {
+      console.error(err);
+      state.activeFeatures = [];
+    }
+    for (const f of state.manifest.features) {
+      const on = state.activeFeatures.includes(f.id);
+      if (f.group) {
+        if (on) state.choice[f.group] = f.id;
+      } else {
+        state.toggles[f.id] = on;
+      }
+    }
+    renderFeatures();
+    updateDirty();
+  }
+
+  function renderFeatures() {
+    const container = $("featuresContainer");
+    container.innerHTML = "";
+    if (!state.manifest) {
+      container.innerHTML = '<div class="card"><div class="empty">正在加载功能清单…</div></div>';
+      return;
+    }
+
+    // 独占组：单选（含「保持原版」）
+    for (const group of state.manifest.groups) {
+      const items = state.manifest.features.filter((f) => f.group === group.name);
+      container.appendChild(buildFeatureCard(group, items));
+    }
+
+    // 独立功能
+    const independent = state.manifest.features.filter((f) => !f.group);
+    if (independent.length) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const head = document.createElement("div");
+      head.className = "card-head";
+      head.innerHTML = `<h2>独立功能</h2><span class="dim">可自由组合，共用同一文件的两个功能会自动互斥</span>`;
+      card.appendChild(head);
+      for (const f of independent) card.appendChild(buildFeatureRow(f));
+      container.appendChild(card);
     }
   }
 
-  function renderBaselineInfo(report) {
-    $("baselineInfo").textContent = report.has_baseline
-      ? "已初始化；重新初始化会以当前数据重建基准"
-      : "尚未初始化，点右侧按钮建立基准并备份";
+  function buildFeatureCard(group, items) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const head = document.createElement("div");
+    head.className = "card-head";
+    head.innerHTML = `<h2>${group.name}</h2><span class="dim">单选 · ${group.file}</span>`;
+    card.appendChild(head);
+
+    const desc = document.createElement("p");
+    desc.className = "hint";
+    desc.textContent = group.description;
+    card.appendChild(desc);
+
+    const list = document.createElement("div");
+    list.className = "feature-list";
+    const none = buildRadioRow("（保持原版）", group.name, "", group.mode);
+    list.appendChild(none);
+    for (const f of items) list.appendChild(buildRadioRow(f.name, group.name, f.id, group.mode, f));
+    card.appendChild(list);
+    return card;
   }
 
-  // ── 参数渲染 ───────────────────────────────────────────
+  function buildRadioRow(label, groupName, featureId, mode, feature) {
+    const row = document.createElement("label");
+    row.className = "feature-row";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "grp_" + groupName;
+    radio.checked = (state.choice[groupName] || "") === featureId;
+    radio.disabled = mode === "exclusive" && featureId !== "" && !state.patches[featureId];
+    radio.addEventListener("change", () => {
+      state.choice[groupName] = featureId;
+      updateDirty();
+    });
+    const text = document.createElement("div");
+    text.className = "feature-text";
+    text.innerHTML = `<div class="feature-name">${label}</div>` +
+      (feature?.description ? `<div class="feature-desc">${feature.description}</div>` : "") +
+      (feature?.warning ? `<div class="feature-warn">⚠ ${feature.warning}</div>` : "");
+    row.append(radio, text);
+    return row;
+  }
+
+  function buildFeatureRow(f) {
+    const row = document.createElement("div");
+    row.className = "field";
+    const label = document.createElement("label");
+    label.textContent = f.name;
+    const sw = document.createElement("label");
+    sw.className = "switch";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!state.toggles[f.id];
+    cb.addEventListener("change", () => {
+      state.toggles[f.id] = cb.checked;
+      updateDirty();
+    });
+    const knob = document.createElement("i");
+    sw.append(cb, knob);
+    const text = document.createElement("div");
+    text.className = "feature-text";
+    text.innerHTML = `<div class="feature-desc">${f.description}</div>` +
+      (f.warning ? `<div class="feature-warn">⚠ ${f.warning}</div>` : "");
+    row.append(label, sw, text);
+    return row;
+  }
+
+  function selectedPatches() {
+    const result = [];
+    if (!state.manifest) return result;
+    for (const f of state.manifest.features) {
+      const selected = f.group ? (state.choice[f.group] || "") === f.id : !!state.toggles[f.id];
+      if (selected && state.patches[f.id]) result.push(state.patches[f.id]);
+    }
+    return result;
+  }
+
+  function resetFiles() {
+    // 未被选中的功能，其数据文件要从原版恢复。
+    if (!state.manifest) return [];
+    const selected = new Set(selectedPatches().map((p) => p.target));
+    const targets = new Set(state.manifest.features.map((f) => f.file));
+    return [...targets].filter((t) => !selected.has(t));
+  }
+
+  // ── 参数 ───────────────────────────────────────────────
   function renderParams() {
     const container = $("paramsContainer");
     const report = state.report;
@@ -148,35 +281,27 @@
       container.innerHTML = '<div class="card"><div class="empty">先选择游戏目录并校验</div></div>';
       return;
     }
-
     const groups = new Map();
     for (const p of report.params) {
       if (!groups.has(p.group)) groups.set(p.group, []);
       groups.get(p.group).push(p);
     }
-
     container.innerHTML = "";
-    for (const [group, items] of groups) {
-      container.appendChild(buildGroupCard(group, items));
-    }
+    for (const [group, items] of groups) container.appendChild(buildParamCard(group, items));
   }
 
-  function buildGroupCard(group, items) {
+  function buildParamCard(group, items) {
     const card = document.createElement("div");
     card.className = "card";
-
     const head = document.createElement("div");
     head.className = "card-head";
-    const title = document.createElement("h2");
-    title.textContent = group;
+    const missing = items.filter((p) => !p.present).length;
+    head.innerHTML = `<h2>${group}</h2>`;
     const actions = document.createElement("div");
     actions.className = "card-actions";
-
     const count = document.createElement("span");
     count.className = "dim";
-    const missingCount = items.filter((p) => !p.present).length;
-    count.textContent = missingCount ? `${items.length} 项 · ${missingCount} 项缺失` : `${items.length} 项`;
-
+    count.textContent = missing ? `${items.length} 项 · ${missing} 项缺失` : `${items.length} 项`;
     const sw = document.createElement("label");
     sw.className = "switch";
     const cb = document.createElement("input");
@@ -189,30 +314,23 @@
     });
     const knob = document.createElement("i");
     sw.append(cb, knob);
-
     actions.append(count, sw);
-    head.append(title, actions);
-    card.append(head);
+    head.append(actions);
+    card.appendChild(head);
 
-    for (const p of items) {
-      card.appendChild(buildField(p));
-    }
+    for (const p of items) card.appendChild(buildParamField(p));
     if (!cb.checked) card.classList.add("disabled-card");
     return card;
   }
 
-  function buildField(p) {
+  function buildParamField(p) {
     const row = document.createElement("div");
-    row.className = "field" + (p.present ? "" : " missing");
-
+    row.className = "field param" + (p.present ? "" : " missing");
     const label = document.createElement("label");
     label.textContent = p.label;
-    row.appendChild(label);
-
     const input = document.createElement("input");
     input.type = "number";
     input.step = p.is_int ? "1" : "0.05";
-    input.dataset.id = p.id;
     input.disabled = !p.present;
     const current = state.edits[p.id];
     input.value = p.present ? fmtNumber(current !== undefined ? current : p.current, p.is_int) : "";
@@ -220,51 +338,49 @@
 
     const origin = document.createElement("span");
     origin.className = "dim";
-    origin.textContent = p.present ? `原始 ${fmtNumber(p.baseline ?? p.current, p.is_int)}` : "键缺失";
+    origin.textContent = p.present ? `原版 ${fmtNumber(p.baseline ?? p.current, p.is_int)}` : "键缺失";
 
     const mark = document.createElement("span");
     mark.className = "mark";
+    const help = document.createElement("span");
+    help.className = "param-help";
+    help.textContent = p.hint;
 
     input.addEventListener("input", () => {
-      const value = num(input.value);
-      state.edits[p.id] = value;
+      state.edits[p.id] = num(input.value);
       refreshMark(p, mark);
       updateDirty();
     });
-
-    row.append(input, origin, mark);
+    row.append(label, input, origin, mark, help);
     refreshMark(p, mark);
     return row;
   }
 
-  function refreshMark(p, markEl) {
+  function refreshMark(p, el) {
     const edited = state.edits[p.id];
     const base = p.baseline ?? p.current;
     if (!p.present) {
-      markEl.textContent = "";
-      markEl.className = "mark";
+      el.textContent = "";
+      el.className = "mark";
     } else if (edited === null || edited === undefined) {
-      markEl.textContent = "无效";
-      markEl.className = "mark bad";
+      el.textContent = "无效";
+      el.className = "mark bad";
     } else if (!same(edited, base)) {
-      markEl.textContent = "已改";
-      markEl.className = "mark warn";
+      el.textContent = "已改";
+      el.className = "mark warn";
     } else {
-      markEl.textContent = "";
-      markEl.className = "mark";
+      el.textContent = "";
+      el.className = "mark";
     }
   }
 
   function collectValues() {
     const values = {};
-    const report = state.report;
-    if (!report) return values;
-    for (const p of report.params) {
+    if (!state.report) return values;
+    for (const p of state.report.params) {
       if (!p.present) continue;
-      const enabled = state.groupEnabled[p.group] !== false;
       const base = p.baseline ?? p.current;
-      if (!enabled) {
-        // 分组停用 = 还原为基准原值
+      if (state.groupEnabled[p.group] === false) {
         if (base !== null && base !== undefined) values[p.id] = base;
         continue;
       }
@@ -275,19 +391,38 @@
     return values;
   }
 
+  // ── 待应用统计 / 按钮文案 ──────────────────────────────
   function updateDirty() {
     const report = state.report;
     if (!report) return;
-    let dirty = 0;
+    let count = 0;
     for (const p of report.params) {
       if (!p.present) continue;
-      const enabled = state.groupEnabled[p.group] !== false;
       const base = p.baseline ?? p.current;
       const edited = state.edits[p.id];
       const value = edited === null || edited === undefined ? base : edited;
-      if (!enabled ? !same(value, base) : !same(value, base)) dirty++;
+      if (!same(value, base)) count++;
     }
-    setStatus(dirty ? `有 ${dirty} 项改动待应用` : "没有待应用的改动", dirty ? "warn" : "");
+
+    const selected = new Set(selectedPatches().map((p) => p.id));
+    const active = new Set(state.activeFeatures);
+    let featureDiff = 0;
+    for (const id of selected) if (!active.has(id)) featureDiff++;
+    for (const id of active) if (!selected.has(id)) featureDiff++;
+
+    const total = count + featureDiff;
+    if (total) {
+      setStatus(`有 ${total} 处改动待应用（数值 ${count} · 功能 ${featureDiff}）`, "warn");
+    } else {
+      setStatus("没有待应用的改动", "");
+    }
+    updateApplyButton();
+  }
+
+  function updateApplyButton() {
+    const btn = $("btnApply");
+    const ready = state.report && state.report.has_baseline;
+    btn.textContent = ready ? "应用修改" : "初始化";
   }
 
   // ── 文件状态 ───────────────────────────────────────────
@@ -304,9 +439,9 @@
       row.className = "tr files";
       const stateText = f.error
         ? `<span class="warn">${f.error}</span>`
-        : f.structure_changed
-        ? '<span class="warn">结构已变</span>'
-        : '<span class="ok-text">正常</span>';
+        : f.modified
+        ? '<span class="warn">已修改</span>'
+        : '<span class="ok-text">原版</span>';
       row.innerHTML = `<span>${f.file}</span><span class="dim">${f.signature || "-"}</span>${stateText}`;
       table.appendChild(row);
     }
@@ -334,12 +469,10 @@
     head.className = "tr th backup";
     head.innerHTML = "<span>时间</span><span>说明</span><span>文件数</span><span></span>";
     table.appendChild(head);
-
     for (const b of state.backups) {
       const row = document.createElement("div");
       row.className = "tr backup";
-      row.innerHTML =
-        `<span>${fmtTime(b.created)}</span><span class="dim">${b.note}</span><span>${b.files.length}</span>`;
+      row.innerHTML = `<span>${fmtTime(b.created)}</span><span class="dim">${b.note}</span><span>${b.files.length}</span>`;
       const actions = document.createElement("span");
       actions.className = "row-actions";
       const restore = document.createElement("button");
@@ -350,6 +483,57 @@
       row.appendChild(actions);
       table.appendChild(row);
     }
+  }
+
+  // ── 动作 ───────────────────────────────────────────────
+  async function doVerifyBaseline() {
+    try {
+      await invoke("init_baseline", { gameDir: state.gameDir });
+      toast("基准已建立，原始文件已备份", "ok");
+      await verify();
+    } catch (err) {
+      toast(String(err), "bad");
+    }
+  }
+
+  async function doApply() {
+    if (!state.gameDir) {
+      toast("请先选择游戏目录", "bad");
+      return;
+    }
+    if (!state.report?.has_baseline) {
+      await doVerifyBaseline();
+      return;
+    }
+    const values = collectValues();
+    const patches = selectedPatches();
+    const resetFiles_ = resetFiles();
+    setStatus("正在写入…");
+    try {
+      const result = await invoke("apply_all", {
+        gameDir: state.gameDir,
+        values,
+        patches,
+        resetFiles: resetFiles_,
+      });
+      const extra = result.warnings?.length ? `（${result.warnings.length} 条提示）` : "";
+      toast(result.message + extra, result.warnings?.length ? "warn" : "ok");
+      setStatus(result.message, "ok");
+      if (result.warnings?.length) console.warn(result.warnings);
+      await verify();
+    } catch (err) {
+      toast(String(err), "bad");
+      setStatus(String(err), "bad");
+    }
+  }
+
+  async function doInitBaseline() {
+    if (!state.gameDir) {
+      toast("请先选择游戏目录", "bad");
+      return;
+    }
+    if (!confirm("以当前游戏数据重建基准？已备份的原始文件不会被覆盖。")) return;
+    await doVerifyBaseline();
   }
 
   async function doRestore(id) {
@@ -368,43 +552,6 @@
     try {
       const msg = await invoke("restore_all", { gameDir: state.gameDir });
       toast(msg, "ok");
-      await verify();
-    } catch (err) {
-      toast(String(err), "bad");
-    }
-  }
-
-  async function doApply() {
-    if (!state.gameDir) {
-      toast("请先选择游戏目录", "bad");
-      return;
-    }
-    if (!state.report?.has_baseline) {
-      if (!confirm("尚未初始化基准，将立即以当前数据建立基准并备份。继续？")) return;
-      await invoke("init_baseline", { gameDir: state.gameDir });
-    }
-    const values = collectValues();
-    setStatus("正在写入…");
-    try {
-      const result = await invoke("apply", { gameDir: state.gameDir, values });
-      toast(result.message, "ok");
-      setStatus(result.message, "ok");
-      await verify();
-    } catch (err) {
-      toast(String(err), "bad");
-      setStatus(String(err), "bad");
-    }
-  }
-
-  async function doInitBaseline() {
-    if (!state.gameDir) {
-      toast("请先选择游戏目录", "bad");
-      return;
-    }
-    if (!confirm("以当前游戏数据重建基准？已备份的原始文件不会被覆盖。")) return;
-    try {
-      await invoke("init_baseline", { gameDir: state.gameDir });
-      toast("基准已重建", "ok");
       await verify();
     } catch (err) {
       toast(String(err), "bad");
@@ -437,7 +584,7 @@
     }
   }
 
-  // ── 事件绑定 ───────────────────────────────────────────
+  // ── 绑定 ───────────────────────────────────────────────
   $("btnBrowse").addEventListener("click", pickDirectory);
   $("btnVerify").addEventListener("click", verify);
   $("btnApply").addEventListener("click", doApply);

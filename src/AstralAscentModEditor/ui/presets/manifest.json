@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "出门催化",
+      "mode": "exclusive",
+      "file": "array_voidcatalyst.json",
+      "description": "决定新档开局拿到多少「虚空催化」资源。三种方案基于同一份数据表，只能选一种；不选即为原版。"
+    },
+    {
+      "name": "赐福与诅咒房",
+      "mode": "exclusive",
+      "file": "array_botanist.json",
+      "description": "调整植物商人赐福池与诅咒房的刷新规则，只能选一种。"
+    },
+    {
+      "name": "命中与伤害增强",
+      "mode": "exclusive",
+      "file": "array_hithandler.json",
+      "description": "修改命中判定表。灵剑增强与毒液增强改的是同一张表，只能选一种。"
+    }
+  ],
+  "features": [
+    {
+      "id": "voidcatalyst_echo16",
+      "name": "出门 16 回声",
+      "group": "出门催化",
+      "file": "array_voidcatalyst.json",
+      "description": "开局直接给 16 点回声，前两个世界能多开几个紫月催化。属于温和加强，不影响存档兼容。",
+      "warning": "改动前建议备份存档。"
+    },
+    {
+      "id": "voidcatalyst_echo_all",
+      "name": "出门全回声",
+      "group": "出门催化",
+      "file": "array_voidcatalyst.json",
+      "description": "开局直接把回声拉满（31 点），全催化随便点。",
+      "warning": "作者原话「请小心烧电脑」，资源溢出可能让部分 UI 显示异常。"
+    },
+    {
+      "id": "voidcatalyst_cheap",
+      "name": "新档快速成型（低价紫月催化）",
+      "group": "出门催化",
+      "file": "array_voidcatalyst.json",
+      "description": "把催化解锁/升级的花费整体压低（109 项价格改为最低档），适合新档快速起战力。",
+      "warning": "改动 109 处价格，可能影响成就节奏。"
+    },
+    {
+      "id": "botanist_halo8",
+      "name": "八光环",
+      "group": "赐福与诅咒房",
+      "file": "array_botanist.json",
+      "description": "植物商人的赐福选项数量改为 8 个，一次能刷出更多光环。"
+    },
+    {
+      "id": "botanist_halo8_refresh",
+      "name": "八光环 + 赐福池/诅咒房无限刷新",
+      "group": "赐福与诅咒房",
+      "file": "array_botanist.json",
+      "description": "在八光环基础上，赐福池与诅咒房的刷新次数改为 1000 / 100，等于无限刷。"
+    },
+    {
+      "id": "botanist_curse_refresh",
+      "name": "诅咒房无限刷新",
+      "group": "赐福与诅咒房",
+      "file": "array_botanist.json",
+      "description": "单独放开诅咒房的刷新上限，赐福池保持原版。"
+    },
+    {
+      "id": "botanist_blessing_refresh",
+      "name": "赐福无限刷新",
+      "group": "赐福与诅咒房",
+      "file": "array_botanist.json",
+      "description": "单独放开赐福池的刷新上限，诅咒房保持原版。"
+    },
+    {
+      "id": "hithandler_sword_no_circle",
+      "name": "灵剑增强（不含灵剑圈）",
+      "group": "命中与伤害增强",
+      "file": "array_hithandler.json",
+      "description": "让灵剑的命中可以触发法术命中效果，但灵剑圈不触发。改的是整张命中判定表的若干行。"
+    },
+    {
+      "id": "hithandler_sword_with_circle",
+      "name": "灵剑增强（含灵剑圈）",
+      "group": "命中与伤害增强",
+      "file": "array_hithandler.json",
+      "description": "同上，但灵剑圈也会触发法术命中，输出更高。"
+    },
+    {
+      "id": "hithandler_venom8x",
+      "name": "8 倍毒液伤害",
+      "group": "命中与伤害增强",
+      "file": "array_hithandler.json",
+      "description": "把毒液相关命中行的最小/最大伤害整体乘 8。"
+    },
+    {
+      "id": "roombalancing_less_resources",
+      "name": "资源精简（无羽毛 / 鲸鱼 / 望远镜，无限亚力）",
+      "group": null,
+      "file": "array_roombalancing.json",
+      "description": "房间权重表改动：移除羽毛房、鲸鱼、望远镜，亚力房不限次数。作者说明「对资源管理有要求，不可无脑入亚力房」。",
+      "warning": "会明显改变关卡节奏。"
+    },
+    {
+      "id": "spellbook_cheap_flame_rain",
+      "name": "一费火焰雨",
+      "group": null,
+      "file": "dictionary_spellbook.json",
+      "description": "把火焰雨（spell_57）的法力消耗改成 1 点。"
+    },
+    {
+      "id": "fightroom_happy_key",
+      "name": "快乐钥匙日食房",
+      "group": null,
+      "file": "array_fightroomwaves.json",
+      "description": "重排战斗房波次，让日食房产出大量钥匙。作者标注「萌新勿入」。",
+      "warning": "难度偏高。"
+    },
+    {
+      "id": "arsenal_unlock1",
+      "name": "武器解锁条件全为 1",
+      "group": null,
+      "file": "array_arsenal.json",
+      "description": "所有武器的解锁条件改成 1，等于全武器解锁。"
+    },
+    {
+      "id": "localisation_spell_rank",
+      "name": "法术排名显示（2.6 版）",
+      "group": null,
+      "file": "dictionary_localisation_chinese_simplified.json",
+      "description": "在法术名称前加上「N°编号」与品阶标注（T1/T2/T3/NO），方便辨别法术强弱。只改 skill_name_* 文本。",
+      "warning": "与其它文本汉化补丁同时使用可能冲突。"
+    },
+    {
+      "id": "modificatorsbook_curse_venom",
+      "name": "诅咒附魔变成附加毒液",
+      "group": null,
+      "file": "array_modificatorsbook.json",
+      "description": "把诅咒类附魔的触发效果改成附加毒液，配合毒液流派使用。"
+    }
+  ]
+}

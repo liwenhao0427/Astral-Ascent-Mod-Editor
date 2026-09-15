@@ -36,10 +36,8 @@ html, body {
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo {
-  width: 34px; height: 34px; border-radius: 10px;
-  display: grid; place-items: center;
-  background: linear-gradient(145deg, #b8862b, #e0b45c);
-  color: #201a0d; font-weight: 800; font-size: 17px;
+  width: 36px; height: 36px; border-radius: 10px; object-fit: cover;
+  background: #1a1d24;
 }
 .brand-title { color: var(--text); font-weight: 600; font-size: 15px; }
 .brand-sub { color: var(--dim); font-size: 11px; }
@@ -188,3 +186,21 @@ html, body {
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.ok { color: var(--ok); border-color: rgba(116, 214, 154, .4); }
 .toast.bad { color: var(--danger); border-color: rgba(235, 107, 107, .4); }
+
+/* ── 功能模组 ───────────────────────────── */
+.feature-list { display: flex; flex-direction: column; }
+.feature-row {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 10px 6px; border-bottom: 1px solid rgba(46, 51, 63, .6); cursor: pointer;
+}
+.feature-row:last-child { border-bottom: 0; }
+.feature-row:hover { background: rgba(35, 40, 51, .5); }
+.feature-row input[type="radio"] { margin-top: 3px; accent-color: var(--accent); flex: none; }
+.feature-text { flex: 1; min-width: 0; }
+.feature-name { color: var(--text); }
+.feature-desc { color: var(--dim); font-size: 12px; margin-top: 2px; line-height: 1.5; }
+.feature-warn { color: var(--warn); font-size: 12px; margin-top: 3px; }
+
+.field.param { grid-template-columns: 132px 120px 92px 40px 1fr; display: grid; align-items: center; gap: 10px; }
+.field.param .param-help { color: var(--dim); font-size: 12px; line-height: 1.5; }
+.field.param input[type="number"] { width: 120px; }

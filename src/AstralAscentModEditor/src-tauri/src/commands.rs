@@ -1,11 +1,12 @@
 //! 暴露给前端的 Tauri 命令。
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use crate::backup::{self, BackupMeta};
+use crate::features;
 use crate::game_data;
 use crate::params;
 
@@ -29,6 +30,8 @@ pub struct FileState {
     pub signature: Option<String>,
     pub baseline_signature: Option<String>,
     pub structure_changed: bool,
+    /// 当前内容是否已偏离原始版本（说明有改动生效中）。
+    pub modified: bool,
     pub error: Option<String>,
 }
 
@@ -49,6 +52,8 @@ pub struct ApplyResult {
     pub backup_id: Option<String>,
     pub written: usize,
     pub skipped: Vec<String>,
+    pub warnings: Vec<String>,
+    pub patches: Vec<features::PatchReport>,
 }
 
 fn ensure_game_dir(game_dir: &str) -> Result<PathBuf, String> {
@@ -111,6 +116,7 @@ pub fn verify(game_dir: String) -> Result<VerifyReport, String> {
                     signature: Some(signature),
                     baseline_signature,
                     structure_changed,
+                    modified: backup::is_modified(&dir, file),
                     error: None,
                 });
 
@@ -145,6 +151,7 @@ pub fn verify(game_dir: String) -> Result<VerifyReport, String> {
                     signature: None,
                     baseline_signature,
                     structure_changed: false,
+                    modified: false,
                     error: Some(err),
                 });
             }
@@ -187,7 +194,12 @@ pub fn init_baseline(game_dir: String) -> Result<VerifyReport, String> {
 }
 
 #[tauri::command]
-pub fn apply(game_dir: String, values: HashMap<String, f64>) -> Result<ApplyResult, String> {
+pub fn apply_all(
+    game_dir: String,
+    values: HashMap<String, f64>,
+    patches: Vec<features::PatchPayload>,
+    reset_files: Vec<String>,
+) -> Result<ApplyResult, String> {
     let dir = ensure_game_dir(&game_dir)?;
 
     if backup::load_baseline(&dir).is_none() {
@@ -198,20 +210,37 @@ pub fn apply(game_dir: String, values: HashMap<String, f64>) -> Result<ApplyResu
     let meta = backup::create_backup(&dir, "应用修改前")?;
     backup::rotate_backups(&dir, 10);
 
-    // 按文件分组，每个文件只读写一次。
-    let mut grouped: HashMap<&str, Vec<(&params::ParamDef, f64)>> = HashMap::new();
-    let mut skipped = Vec::new();
-    for (id, value) in &values {
-        match params::find(id) {
-            Some(def) => grouped.entry(def.file).or_default().push((def, *value)),
-            None => skipped.push(id.clone()),
+    // 本次要动的文件 = 参数文件 + 所选功能补丁的文件 + 需要回到原版的文件。
+    // 最后一项保证「取消勾选某个功能」也会把对应数据还原成原版。
+    let mut targets: BTreeSet<String> = BTreeSet::new();
+    for id in values.keys() {
+        if let Some(def) = params::find(id) {
+            targets.insert(def.file.to_string());
         }
+    }
+    for payload in &patches {
+        targets.insert(payload.target.clone());
+    }
+    for file in &reset_files {
+        targets.insert(file.clone());
     }
 
     let mut written = 0usize;
-    for (file, items) in grouped {
-        let mut root = game_data::load(&dir, file)?;
-        for (def, value) in &items {
+    let mut skipped = Vec::new();
+    let mut warnings = Vec::new();
+    let mut reports = Vec::new();
+
+    for file in targets {
+        backup::ensure_initial_file(&dir, &file)?;
+
+        // 从「原始版本」重建，这样取消勾选某项功能时也能干净回到原版。
+        let mut root = backup::load_source(&dir, &file)?;
+
+        for (id, value) in &values {
+            let Some(def) = params::find(id) else { continue };
+            if def.file != file {
+                continue;
+            }
             if game_data::read(&root, def.loc).is_none() {
                 skipped.push(def.label.to_string());
                 continue;
@@ -219,14 +248,31 @@ pub fn apply(game_dir: String, values: HashMap<String, f64>) -> Result<ApplyResu
             game_data::write(&mut root, def.loc, *value, def.is_int)?;
             written += 1;
         }
-        game_data::save(&dir, file, &root)?;
+
+        for payload in patches.iter().filter(|p| p.target == file) {
+            let report = features::apply_patch(&mut root, payload);
+            written += report.applied;
+            if !report.mismatched.is_empty() {
+                warnings.push(format!(
+                    "{}：{} 处数据与补丁来源不一致（游戏版本可能不同），已按补丁写入",
+                    report.id,
+                    report.mismatched.len()
+                ));
+            }
+            if !report.failed.is_empty() {
+                warnings.push(format!("{}：{} 处写入失败（路径在当前版本不存在）",
+                                      report.id, report.failed.len()));
+            }
+            reports.push(report);
+        }
+
+        game_data::save(&dir, &file, &root)?;
     }
 
-    let message = if skipped.is_empty() {
-        format!("已写入 {written} 项，改动会在下次启动游戏时生效")
-    } else {
-        format!("已写入 {written} 项；跳过 {} 项（当前版本无此键）", skipped.len())
-    };
+    let mut message = format!("已写入 {written} 处改动，重开游戏后生效");
+    if !skipped.is_empty() {
+        message.push_str(&format!("；跳过 {} 项（当前版本无此键）", skipped.len()));
+    }
 
     Ok(ApplyResult {
         ok: true,
@@ -234,7 +280,36 @@ pub fn apply(game_dir: String, values: HashMap<String, f64>) -> Result<ApplyResu
         backup_id: Some(meta.id),
         written,
         skipped,
+        warnings,
+        patches: reports,
     })
+}
+
+/// 检查哪些功能补丁当前已经生效（用于启动时同步勾选状态）。
+#[tauri::command]
+pub fn check_patches(
+    game_dir: String,
+    patches: Vec<features::PatchPayload>,
+) -> Result<Vec<String>, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    let mut active = Vec::new();
+    for payload in &patches {
+        if payload.changes.is_empty() {
+            continue;
+        }
+        let Ok(root) = game_data::load(&dir, &payload.target) else {
+            continue;
+        };
+        let all_applied = payload.changes.iter().all(|(path, new_value, _)| {
+            features::get_pointer(&root, path)
+                .map(|current| current == new_value)
+                .unwrap_or(false)
+        });
+        if all_applied {
+            active.push(payload.id.clone());
+        }
+    }
+    Ok(active)
 }
 
 #[tauri::command]

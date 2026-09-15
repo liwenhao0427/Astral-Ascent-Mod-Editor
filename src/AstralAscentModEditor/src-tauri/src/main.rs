@@ -2,6 +2,7 @@
 
 mod backup;
 mod commands;
+mod features;
 mod game_data;
 mod params;
 
@@ -12,7 +13,8 @@ fn main() {
             commands::detect_game_dir,
             commands::verify,
             commands::init_baseline,
-            commands::apply,
+            commands::apply_all,
+            commands::check_patches,
             commands::list_backups,
             commands::create_backup,
             commands::restore_backup,
