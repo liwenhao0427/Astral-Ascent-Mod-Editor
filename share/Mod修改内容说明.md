@@ -10,7 +10,7 @@
 
 ## 当前包含的 Mod
 
-### 1. Astral Ascent Mod Loader v0.4.0（加载器 + 局内面板）
+### 1. Astral Ascent Mod Loader v0.4.1（加载器 + 局内面板）
 
 - 代理 `version.dll`，被游戏加载后安装文件挂钩。
 - 把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。
@@ -22,6 +22,8 @@
 - **中文字体**：面板启动时依次尝试 游戏目录 `fonts\` 下的 TrueType 中文字体 → 系统思源黑体/黑体/微软雅黑/宋体，找到即用。之前的中文方块问题源于 ImGui 内置字体不含汉字。
 - **异常可见化**：ImGui 全部断言改写进 `aa_ModLoader.log`（Release 下 `assert()` 会弹可关闭的 CRT 对话框，且看不到断言内容）。
 - **稳定性加固**：Present 挂钩安装改到 `CreateThread` 并延后 200ms（避开 DllMain 加载器锁）；设备丢失（切分辨率/独占全屏）时跳过绘制；渲染回调整体 try/catch。
+- **修复 `887A0001`（DXGI_ERROR_INVALID_CALL）**：新增 `IDXGISwapChain::ResizeBuffers` 挂钩，在游戏调整缓冲区前释放面板持有的后备缓冲区 RTV。此前只要面板持有该引用，游戏切换分辨率/全屏调用 `ResizeBuffers` 就会失败并弹出 Chowdren 自己的错误框
+  `D3D failed at ...Chowdren\extra\desktop\src\platform_d3d11.cpp:116 with 887A0001`。
 - 日志：`aa_ModLoader.log`；设 `AA_MODLOADER_DEBUG=1` 会记录游戏读取的所有 `.json`（用于盘点可改数据）。
 
 ### 2. 初始属性调整（数据补丁）
@@ -46,6 +48,7 @@
 
 ### 2026-09-15
 
+- 加载器升级 v0.4.1：修复 `887A0001` 报错。根因是面板持有了后备缓冲区的 RTV 引用，导致游戏 `ResizeBuffers` 返回 `DXGI_ERROR_INVALID_CALL`（用户实测弹窗为 `D3D failed at ...platform_d3d11.cpp:116 with 887A0001`）。新增 `IDXGISwapChain` 虚表第 13 项 `ResizeBuffers` 的挂钩，在转发前释放 RTV。
 - 加载器升级 v0.4.0，修复面板的两个问题：
   - **中文显示为方块**：ImGui 内置字体不含汉字，新增 `LoadPanelFont()` 自动加载中文字体（游戏目录 `fonts\*.ttf` → 系统 `NotoSansSC-VF.ttf` / `simhei.ttf` / `msyh.ttc` / `simsun.ttc`）。只挑 TrueType，因为 ImGui 默认的 stb_truetype 光栅化器不支持 CFF 轮廓，加载 `fonts\notosanssc-*.otf` 拿不到字形。
   - **弹窗报错**：Release 构建未定义 `NDEBUG`，ImGui 的 `IM_ASSERT` 仍调用 `assert()`，失败时弹出可关闭的 CRT 断言对话框。现已在 `third_party/imgui/imconfig.h` 把 `IM_ASSERT` 重定向到 `Log::Assert`，断言内容写入 `aa_ModLoader.log`，不再弹窗且可追踪。

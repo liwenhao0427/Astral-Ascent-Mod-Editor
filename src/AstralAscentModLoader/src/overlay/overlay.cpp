@@ -24,8 +24,14 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 namespace {
 
 using PresentFn = HRESULT(WINAPI*)(IDXGISwapChain*, UINT, UINT);
+using ResizeBuffersFn = HRESULT(WINAPI*)(IDXGISwapChain*, UINT, UINT, UINT, DXGI_FORMAT, UINT);
+
+// IDXGISwapChain 的虚表布局：8=Present、13=ResizeBuffers（继承自 IDXGIObject/IDXGIDeviceSubObject）。
+constexpr size_t kVtablePresent = 8;
+constexpr size_t kVtableResizeBuffers = 13;
 
 PresentFn g_realPresent = nullptr;
+ResizeBuffersFn g_realResizeBuffers = nullptr;
 ID3D11Device* g_device = nullptr;
 ID3D11DeviceContext* g_context = nullptr;
 ID3D11RenderTargetView* g_rtv = nullptr;
@@ -98,7 +104,9 @@ ImFont* LoadPanelFont(float size) {
     return nullptr;
 }
 
-bool FindPresentAddress(void** out) {
+// 取 IDXGISwapChain 的虚表：临时建一个 D3D11 设备+交换链，虚表属于 dxgi 模块本身，
+// 销毁临时对象后依然有效，可直接用于 MinHook 内联挂钩。
+bool GetSwapChainVTable(void*** out) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = DefWindowProcW;
@@ -130,8 +138,7 @@ bool FindPresentAddress(void** out) {
 
     bool ok = false;
     if (SUCCEEDED(hr) && swap) {
-        void** vtable = *reinterpret_cast<void***>(swap);
-        *out = vtable[8];  // IDXGISwapChain::Present
+        *out = *reinterpret_cast<void***>(swap);
         ok = true;
     }
     if (swap) swap->Release();
@@ -140,6 +147,15 @@ bool FindPresentAddress(void** out) {
     if (hwnd) DestroyWindow(hwnd);
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
     return ok;
+}
+
+void ReleaseRenderTarget() {
+    if (g_rtv) {
+        g_rtv->Release();
+        g_rtv = nullptr;
+    }
+    g_width = 0;
+    g_height = 0;
 }
 
 void EnsureRenderTarget(IDXGISwapChain* swap) {
@@ -154,10 +170,7 @@ void EnsureRenderTarget(IDXGISwapChain* swap) {
         back->Release();
         return;
     }
-    if (g_rtv) {
-        g_rtv->Release();
-        g_rtv = nullptr;
-    }
+    ReleaseRenderTarget();
     g_device->CreateRenderTargetView(back, nullptr, &g_rtv);
     g_width = desc.Width;
     g_height = desc.Height;
@@ -240,6 +253,16 @@ HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
     return g_realPresent(swap, sync, flags);
 }
 
+// 挂钩 ResizeBuffers 是必需的，不是为了做事，而是为了「先放手」：
+// 只要本进程持有后备缓冲区的 RTV 引用，DXGI 就会拒绝 ResizeBuffers 并返回
+// DXGI_ERROR_INVALID_CALL(887A0001)，表现为游戏切分辨率/全屏时弹出
+// "D3D failed at ...platform_d3d11.cpp with 887A0001"。
+HRESULT WINAPI HookResizeBuffers(IDXGISwapChain* swap, UINT buffer_count, UINT width,
+                                 UINT height, DXGI_FORMAT format, UINT flags) {
+    ReleaseRenderTarget();
+    return g_realResizeBuffers(swap, buffer_count, width, height, format, flags);
+}
+
 }  // namespace
 
 namespace Overlay {
@@ -250,17 +273,27 @@ namespace {
 DWORD WINAPI InstallThread(LPVOID) {
     Sleep(200);
 
-    void* present = nullptr;
-    if (!FindPresentAddress(&present)) {
+    void** vtable = nullptr;
+    if (!GetSwapChainVTable(&vtable)) {
         Log::Info(L"覆盖层：创建临时 D3D 设备失败，未安装 Present 挂钩");
         return 0;
     }
-    if (MH_CreateHook(present, reinterpret_cast<LPVOID>(&HookPresent),
+
+    if (MH_CreateHook(vtable[kVtableResizeBuffers],
+                      reinterpret_cast<LPVOID>(&HookResizeBuffers),
+                      reinterpret_cast<LPVOID*>(&g_realResizeBuffers)) == MH_OK) {
+        MH_EnableHook(vtable[kVtableResizeBuffers]);
+        Log::Info(L"覆盖层：ResizeBuffers 挂钩安装完成");
+    } else {
+        Log::Info(L"覆盖层：ResizeBuffers 挂钩失败，切换分辨率可能报 887A0001");
+    }
+
+    if (MH_CreateHook(vtable[kVtablePresent], reinterpret_cast<LPVOID>(&HookPresent),
                       reinterpret_cast<LPVOID*>(&g_realPresent)) != MH_OK) {
         Log::Info(L"覆盖层：挂钩 Present 失败");
         return 0;
     }
-    MH_EnableHook(present);
+    MH_EnableHook(vtable[kVtablePresent]);
     Log::Info(L"覆盖层：Present 挂钩安装完成");
     return 0;
 }
