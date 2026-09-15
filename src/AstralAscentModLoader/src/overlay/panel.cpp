@@ -163,7 +163,7 @@ void DrawFeaturesTab() {
 }
 
 void DrawAboutTab() {
-    ImGui::TextUnformatted("Astral Ascent Mod Loader v0.4.1");
+    ImGui::TextUnformatted("Astral Ascent Mod Loader v0.4.2");
     ImGui::Separator();
     ImGui::BulletText("F1：显示/隐藏本面板");
     ImGui::BulletText("数据覆盖：mods/overrides 下的同名文件替换游戏只读数据读取");

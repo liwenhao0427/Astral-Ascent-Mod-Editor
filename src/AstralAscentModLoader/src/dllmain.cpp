@@ -8,6 +8,8 @@
 
 namespace {
 
+int g_attachCount = 0;
+
 std::wstring GameDir() {
     wchar_t buf[MAX_PATH]{};
     const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
@@ -21,10 +23,16 @@ std::wstring GameDir() {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(module);
+        ++g_attachCount;
 
         const std::wstring dir = GameDir();
         Log::Init(dir);
-        Log::Info(L"==== Astral Ascent Mod Loader v0.4.1 加载 ====");
+
+        wchar_t head[192];
+        swprintf_s(head,
+                   L"==== Astral Ascent Mod Loader v0.4.2 加载（第 %d 次 attach，模块 %p）====",
+                   g_attachCount, static_cast<void*>(module));
+        Log::Info(head);
 
         // 在 exe 入口点之前完成挂钩，确保能拦截启动阶段的数据读取。
         FileRedirect::Init(dir);

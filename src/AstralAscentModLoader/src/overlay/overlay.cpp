@@ -7,6 +7,7 @@
 #include <MinHook.h>
 
 #include <atomic>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -35,11 +36,14 @@ ResizeBuffersFn g_realResizeBuffers = nullptr;
 ID3D11Device* g_device = nullptr;
 ID3D11DeviceContext* g_context = nullptr;
 ID3D11RenderTargetView* g_rtv = nullptr;
+IDXGISwapChain* g_swap = nullptr;  // 当前渲染目标所属的交换链
 HWND g_hwnd = nullptr;
 WNDPROC g_origWndProc = nullptr;
 bool g_initialized = false;
 UINT g_width = 0;
 UINT g_height = 0;
+LONG g_presentCount = 0;
+int g_switchLogCount = 0;
 std::atomic<bool> g_visible{true};
 
 std::wstring GameDir() {
@@ -159,6 +163,14 @@ void ReleaseRenderTarget() {
 }
 
 void EnsureRenderTarget(IDXGISwapChain* swap) {
+    // 游戏可能在创建真正的渲染交换链之前先用一个临时交换链提交过画面（Chowdren 启动阶段如此），
+    // 那样 ImGui 会在错误的交换链上初始化，面板永远画不到游戏窗口上。这里跟随当前交换链。
+    if (swap != g_swap) {
+        ReleaseRenderTarget();
+        g_swap = swap;
+        if (g_switchLogCount++ < 5) Log::Info(L"覆盖层：切换渲染目标到当前交换链");
+    }
+
     ID3D11Texture2D* back = nullptr;
     if (FAILED(swap->GetBuffer(0, __uuidof(ID3D11Texture2D),
                                reinterpret_cast<void**>(&back))) || !back) {
@@ -227,6 +239,7 @@ void InitImGui(IDXGISwapChain* swap) {
 }
 
 HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
+    const LONG frame = InterlockedIncrement(&g_presentCount);
     try {
         if (!g_initialized) InitImGui(swap);
 
@@ -246,6 +259,21 @@ HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
                 g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
                 ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
             }
+        }
+
+        // 诊断：启动阶段逐帧记录，之后按低频采样（避免刷屏）。
+        if (frame <= 30 || (frame % 600) == 0) {
+            const ImDrawData* dd = ImGui::GetDrawData();
+            const ImGuiIO& io = ImGui::GetIO();
+            wchar_t buf[320];
+            swprintf_s(buf,
+                       L"[Present] #%ld swap=%p hwnd=%p init=%d rtv=%d size=%ux%u disp=%.0fx%.0f "
+                       L"visible=%d vtx=%d",
+                       frame, static_cast<void*>(swap), static_cast<void*>(g_hwnd),
+                       g_initialized ? 1 : 0, g_rtv ? 1 : 0, g_width, g_height,
+                       io.DisplaySize.x, io.DisplaySize.y, g_visible.load() ? 1 : 0,
+                       dd ? dd->TotalVtxCount : -1);
+            Log::Info(buf);
         }
     } catch (...) {
         // 面板异常绝不逃回游戏渲染线程，否则会直接崩掉游戏进程。
@@ -279,22 +307,25 @@ DWORD WINAPI InstallThread(LPVOID) {
         return 0;
     }
 
-    if (MH_CreateHook(vtable[kVtableResizeBuffers],
-                      reinterpret_cast<LPVOID>(&HookResizeBuffers),
-                      reinterpret_cast<LPVOID*>(&g_realResizeBuffers)) == MH_OK) {
+    const MH_STATUS rs = MH_CreateHook(vtable[kVtableResizeBuffers],
+                                       reinterpret_cast<LPVOID>(&HookResizeBuffers),
+                                       reinterpret_cast<LPVOID*>(&g_realResizeBuffers));
+    if (rs == MH_OK) {
         MH_EnableHook(vtable[kVtableResizeBuffers]);
         Log::Info(L"覆盖层：ResizeBuffers 挂钩安装完成");
     } else {
-        Log::Info(L"覆盖层：ResizeBuffers 挂钩失败，切换分辨率可能报 887A0001");
+        Log::Info(L"覆盖层：ResizeBuffers 挂钩返回 " + std::to_wstring(static_cast<int>(rs)));
     }
 
-    if (MH_CreateHook(vtable[kVtablePresent], reinterpret_cast<LPVOID>(&HookPresent),
-                      reinterpret_cast<LPVOID*>(&g_realPresent)) != MH_OK) {
-        Log::Info(L"覆盖层：挂钩 Present 失败");
-        return 0;
+    const MH_STATUS ps = MH_CreateHook(vtable[kVtablePresent],
+                                       reinterpret_cast<LPVOID>(&HookPresent),
+                                       reinterpret_cast<LPVOID*>(&g_realPresent));
+    if (ps == MH_OK) {
+        MH_EnableHook(vtable[kVtablePresent]);
+        Log::Info(L"覆盖层：Present 挂钩安装完成");
+    } else {
+        Log::Info(L"覆盖层：Present 挂钩返回 " + std::to_wstring(static_cast<int>(ps)));
     }
-    MH_EnableHook(vtable[kVtablePresent]);
-    Log::Info(L"覆盖层：Present 挂钩安装完成");
     return 0;
 }
 
