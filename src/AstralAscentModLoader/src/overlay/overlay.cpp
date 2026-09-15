@@ -208,6 +208,33 @@ LRESULT CALLBACK HookWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return CallWindowProcW(g_origWndProc, hwnd, msg, wparam, lparam);
 }
 
+// 丢弃 ImGui 与 D3D 相关资源。设备丢失（例如切独占全屏导致设备重建）后必须整体重建，
+// 否则持有的是已失效的 device/context，绘制必然失败。
+void TeardownImGui() {
+    if (g_initialized) {
+        ImGui_ImplDX11_Shutdown();
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
+        g_initialized = false;
+    }
+    if (g_origWndProc && g_hwnd) {
+        SetWindowLongPtrW(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_origWndProc));
+    }
+    g_origWndProc = nullptr;
+    ReleaseRenderTarget();
+    if (g_context) {
+        g_context->Release();
+        g_context = nullptr;
+    }
+    if (g_device) {
+        g_device->Release();
+        g_device = nullptr;
+    }
+    g_hwnd = nullptr;
+    g_swap = nullptr;
+    Log::Info(L"覆盖层：已释放 ImGui 与渲染资源");
+}
+
 void InitImGui(IDXGISwapChain* swap) {
     DXGI_SWAP_CHAIN_DESC desc{};
     if (FAILED(swap->GetDesc(&desc))) return;
@@ -259,12 +286,19 @@ void InitImGui(IDXGISwapChain* swap) {
 HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
     const LONG frame = InterlockedIncrement(&g_presentCount);
     try {
+        // 设备丢失（独占全屏切换/驱动重置）时丢弃全部渲染资源，下一帧重建。
+        if (g_initialized && g_device && g_device->GetDeviceRemovedReason() != S_OK) {
+            Log::Info(L"覆盖层：设备丢失，重建渲染资源");
+            TeardownImGui();
+        }
         if (!g_initialized) InitImGui(swap);
 
-        // 设备丢失（切分辨率/独占全屏/驱动重置）时跳过绘制，等设备恢复，避免 ImGui 后端断言。
-        if (g_initialized && g_device && g_context && g_rtv &&
-            g_device->GetDeviceRemovedReason() == S_OK) {
+        if (g_initialized && g_device && g_context && g_device->GetDeviceRemovedReason() == S_OK) {
+            // 注意：EnsureRenderTarget 必须在 g_rtv 判空之前调用。
+            // ResizeBuffers（切窗口/全屏、改分辨率）会释放 RTV，若重建被 g_rtv 判空挡住，
+            // 面板会永久黑掉——这正是「切全屏后面板消失且再也回不来」的原因。
             EnsureRenderTarget(swap);
+
             if (g_rtv) {
                 ImGui::GetIO().MouseDrawCursor = g_visible.load();
 
@@ -280,7 +314,7 @@ HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
         }
 
         // 诊断：启动阶段逐帧记录，之后按低频采样（避免刷屏）。
-        if (frame <= 30 || (frame % 600) == 0) {
+        if (frame <= 30 || (frame % 1800) == 0) {
             const ImDrawData* dd = ImGui::GetDrawData();
             const ImGuiIO& io = ImGui::GetIO();
             wchar_t buf[320];

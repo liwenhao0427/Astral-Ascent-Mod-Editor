@@ -10,7 +10,7 @@
 
 ## 当前包含的 Mod
 
-### 1. Astral Ascent Mod Loader v0.4.1（加载器 + 局内面板）
+### 1. Astral Ascent Mod Loader v0.4.3（加载器 + 局内面板）
 
 - 代理 `version.dll`，被游戏加载后安装文件挂钩。
 - 把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。
@@ -48,6 +48,7 @@
 
 ### 2026-09-15
 
+- 加载器升级 v0.4.3：修复「切全屏后面板消失且再也回不来」。切全屏会触发 `ResizeBuffers`，我们释放 RTV 以保证不掉帧；但 `HookPresent` 里的重建被写在 `g_rtv` 判空条件内部，RTV 一旦释放就永远不会重建。现已把 `EnsureRenderTarget` 提到判空之前，并新增 `TeardownImGui()` 处理设备丢失后的整体重建。
 - 加载器升级 v0.4.1：修复 `887A0001` 报错。根因是面板持有了后备缓冲区的 RTV 引用，导致游戏 `ResizeBuffers` 返回 `DXGI_ERROR_INVALID_CALL`（用户实测弹窗为 `D3D failed at ...platform_d3d11.cpp:116 with 887A0001`）。新增 `IDXGISwapChain` 虚表第 13 项 `ResizeBuffers` 的挂钩，在转发前释放 RTV。
 - 加载器升级 v0.4.0，修复面板的两个问题：
   - **中文显示为方块**：ImGui 内置字体不含汉字，新增 `LoadPanelFont()` 自动加载中文字体（游戏目录 `fonts\*.ttf` → 系统 `NotoSansSC-VF.ttf` / `simhei.ttf` / `msyh.ttc` / `simsun.ttc`）。只挑 TrueType，因为 ImGui 默认的 stb_truetype 光栅化器不支持 CFF 轮廓，加载 `fonts\notosanssc-*.otf` 拿不到字形。
