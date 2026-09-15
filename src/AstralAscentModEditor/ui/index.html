@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>星界战士 Mod 编辑器</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">A</div>
+      <div>
+        <div class="brand-title">星界战士 Mod 编辑器</div>
+        <div class="brand-sub">Astral Ascent · 数据 Mod</div>
+      </div>
+    </div>
+    <div class="path-row">
+      <input id="gamePath" class="path-input" spellcheck="false"
+             placeholder="选择 Astral Ascent 游戏根目录（含 Astral Ascent.exe）" />
+      <button class="btn ghost" id="btnBrowse">浏览…</button>
+      <button class="btn ghost" id="btnVerify">校验</button>
+    </div>
+    <div id="verifyBadge" class="badge">未校验</div>
+  </header>
+
+  <div class="body">
+    <nav class="sidenav">
+      <button class="nav-item active" data-view="values">数值配置</button>
+      <button class="nav-item" data-view="backup">备份与还原</button>
+      <button class="nav-item" data-view="settings">设置</button>
+      <div class="nav-spacer"></div>
+      <div class="nav-note" id="versionNote">v0.1.0</div>
+    </nav>
+
+    <main class="content">
+      <section class="view active" id="view-values">
+        <div id="paramsContainer"></div>
+      </section>
+
+      <section class="view" id="view-backup">
+        <div class="card">
+          <div class="card-head">
+            <h2>备份</h2>
+            <div class="card-actions">
+              <button class="btn ghost" id="btnCreateBackup">创建备份</button>
+            </div>
+          </div>
+          <div class="table" id="backupTable"><div class="empty">选择游戏目录后自动加载</div></div>
+          <p class="hint">每次「应用修改」前都会自动备份；「还原全部」会回到最初的原始数据。</p>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="card">
+          <div class="card-head"><h2>基准与版本校验</h2></div>
+          <div class="field">
+            <label>初始化基准</label>
+            <button class="btn ghost" id="btnInitBaseline">重新初始化</button>
+            <span class="dim" id="baselineInfo">以当前游戏数据文件为基准，并备份原始文件</span>
+          </div>
+          <p class="hint">游戏更新后若出现「键缺失」，重新初始化即可按新版本数据重建基准。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>数据文件状态</h2></div>
+          <div class="table" id="fileTable"><div class="empty">校验后显示</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>关于</h2></div>
+          <p class="hint" id="aboutText">
+            本工具直接修改游戏根目录下的 Construct 数据文件（c2array / c2dictionary），
+            改动会在下次启动游戏时生效；写入前自动备份，可一键还原。
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div id="status" class="status">就绪</div>
+    <div class="footer-actions">
+      <button class="btn ghost" id="btnReveal">打开 mods 目录</button>
+      <button class="btn ghost" id="btnRestoreAll">还原全部</button>
+      <button class="btn primary" id="btnApply">应用修改</button>
+    </div>
+  </footer>
+</div>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

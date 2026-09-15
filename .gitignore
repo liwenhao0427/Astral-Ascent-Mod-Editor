@@ -29,3 +29,13 @@
 
 # 临时提交信息
 .tmp_commit_msg.txt
+
+# Rust / Tauri 构建产物
+/src/AstralAscentModEditor/src-tauri/target/
+
+# 编辑器与加载器运行时生成
+/mods/backup/
+/mods/baseline.json
+/mods/loader.ini
+/src/favicon.ico
+/src/AstralAscentModEditor/src-tauri/gen/
