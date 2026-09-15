@@ -163,18 +163,19 @@ void DrawFeaturesTab() {
 }
 
 void DrawAboutTab() {
-    ImGui::TextUnformatted("Astral Ascent Mod Loader v0.3.0");
+    ImGui::TextUnformatted("Astral Ascent Mod Loader v0.4.0");
     ImGui::Separator();
     ImGui::BulletText("F1：显示/隐藏本面板");
     ImGui::BulletText("数据覆盖：mods/overrides 下的同名文件替换游戏只读数据读取");
     ImGui::BulletText("扫描器：内存数值搜索（Int32/Float），可过滤、写入、收藏");
+    ImGui::BulletText("字体：自动加载系统思源黑体/微软雅黑/黑体，中文不再显示为方块");
     ImGui::BulletText("引擎：Chowdren（Construct 原生运行时）");
 }
 
 }  // namespace
 
 void Draw() {
-    ImGui::SetNextWindowSize(ImVec2(600, 460), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(700, 520), ImGuiCond_FirstUseEver);
     ImGui::Begin("Astral Ascent Mod 面板（F1 隐藏）");
 
     if (ImGui::BeginTabBar("tabs")) {

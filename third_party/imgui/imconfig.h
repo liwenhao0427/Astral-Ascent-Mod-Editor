@@ -148,3 +148,10 @@ namespace ImGui
     void MyFunction(const char* name, MyMatrix44* mtx);
 }
 */
+
+//---- Astral Ascent Mod Loader 定制 ----
+// 默认 IM_ASSERT 会调用 assert()；本工程以 /O2 /MT Release 方式编译，assert() 依然生效，
+// 断言失败时会弹出可关闭的 "Debug Assertion Failed" CRT 对话框，且看不到具体断言内容。
+// 这里改为写入 aa_ModLoader.log，异常可追踪且不打断游戏。
+namespace Log { void Assert(const char* expr, const char* file, int line); }
+#define IM_ASSERT(_EXPR)  do { if (!(_EXPR)) Log::Assert(#_EXPR, __FILE__, __LINE__); } while (0)

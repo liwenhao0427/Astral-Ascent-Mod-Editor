@@ -7,7 +7,8 @@
 #include <MinHook.h>
 
 #include <atomic>
-#include <thread>
+#include <string>
+#include <vector>
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -34,6 +35,68 @@ bool g_initialized = false;
 UINT g_width = 0;
 UINT g_height = 0;
 std::atomic<bool> g_visible{true};
+
+std::wstring GameDir() {
+    wchar_t buf[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    if (n == 0) return {};
+    std::wstring s(buf, n);
+    const auto p = s.find_last_of(L"\\/");
+    return p == std::wstring::npos ? std::wstring() : s.substr(0, p + 1);
+}
+
+bool FileExists(const std::wstring& path) {
+    const DWORD attr = GetFileAttributesW(path.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+std::string ToUtf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()),
+                                      nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string s(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()),
+                        s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+// 面板字体：ImGui 内置字体不含汉字，必须外部加载一份中日韩字体，否则界面中文全是空白方块。
+// 注意只挑 TrueType（*.ttf / *.ttc）：ImGui 默认的 stb_truetype 光栅化器不支持 CFF 轮廓，
+// 直接加载 fonts\notosanssc-*.otf（OTTO 头）拿不到任何字形，表现为中文不显示。
+ImFont* LoadPanelFont(float size) {
+    std::vector<std::wstring> candidates;
+    const std::wstring game = GameDir();
+    if (!game.empty()) {
+        candidates.push_back(game + L"fonts\\NotoSansSC-Regular.ttf");
+        candidates.push_back(game + L"fonts\\notosanssc-regular.ttf");
+        candidates.push_back(game + L"fonts\\simhei.ttf");
+        candidates.push_back(game + L"fonts\\msyh.ttc");
+    }
+    wchar_t winBuf[MAX_PATH]{};
+    if (GetWindowsDirectoryW(winBuf, MAX_PATH) > 0) {
+        const std::wstring win(winBuf);
+        candidates.push_back(win + L"\\Fonts\\NotoSansSC-VF.ttf");
+        candidates.push_back(win + L"\\Fonts\\simhei.ttf");
+        candidates.push_back(win + L"\\Fonts\\msyh.ttc");
+        candidates.push_back(win + L"\\Fonts\\simsun.ttc");
+    }
+
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    for (const auto& path : candidates) {
+        if (!FileExists(path)) continue;
+        ImFontConfig cfg;
+        cfg.FontNo = 0;  // .ttc 字体集合取第 0 号；单字体文件忽略该值
+        const std::string utf8 = ToUtf8(path);
+        if (ImFont* font = atlas->AddFontFromFileTTF(utf8.c_str(), size, &cfg)) {
+            Log::Info(L"面板字体已加载: " + path);
+            return font;
+        }
+        Log::Info(L"面板字体不可用（光栅化器不支持该格式）: " + path);
+    }
+    Log::Info(L"面板字体：未找到可用中文字体，回退内置字体（中文会显示为方块）");
+    return nullptr;
+}
 
 bool FindPresentAddress(void** out) {
     WNDCLASSEXW wc{};
@@ -138,6 +201,7 @@ void InitImGui(IDXGISwapChain* swap) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
+    LoadPanelFont(16.0f);
     ImGui::StyleColorsDark();
     ImGui_ImplWin32_Init(g_hwnd);
     ImGui_ImplDX11_Init(g_device, g_context);
@@ -150,20 +214,28 @@ void InitImGui(IDXGISwapChain* swap) {
 }
 
 HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
-    if (!g_initialized) InitImGui(swap);
+    try {
+        if (!g_initialized) InitImGui(swap);
 
-    if (g_initialized) {
-        EnsureRenderTarget(swap);
-        ImGui::GetIO().MouseDrawCursor = g_visible.load();
+        // 设备丢失（切分辨率/独占全屏/驱动重置）时跳过绘制，等设备恢复，避免 ImGui 后端断言。
+        if (g_initialized && g_device && g_context && g_rtv &&
+            g_device->GetDeviceRemovedReason() == S_OK) {
+            EnsureRenderTarget(swap);
+            if (g_rtv) {
+                ImGui::GetIO().MouseDrawCursor = g_visible.load();
 
-        ImGui_ImplDX11_NewFrame();
-        ImGui_ImplWin32_NewFrame();
-        ImGui::NewFrame();
-        if (g_visible.load()) Panel::Draw();
-        ImGui::Render();
+                ImGui_ImplDX11_NewFrame();
+                ImGui_ImplWin32_NewFrame();
+                ImGui::NewFrame();
+                if (g_visible.load()) Panel::Draw();
+                ImGui::Render();
 
-        g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
-        ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+                g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
+                ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+            }
+        }
+    } catch (...) {
+        // 面板异常绝不逃回游戏渲染线程，否则会直接崩掉游戏进程。
     }
     return g_realPresent(swap, sync, flags);
 }
@@ -172,21 +244,33 @@ HRESULT WINAPI HookPresent(IDXGISwapChain* swap, UINT sync, UINT flags) {
 
 namespace Overlay {
 
+namespace {
+
+// 挂钩安装线程：DllMain 期间仍在加载器锁内，直接 CreateDevice 可能死锁，故延后执行。
+DWORD WINAPI InstallThread(LPVOID) {
+    Sleep(200);
+
+    void* present = nullptr;
+    if (!FindPresentAddress(&present)) {
+        Log::Info(L"覆盖层：创建临时 D3D 设备失败，未安装 Present 挂钩");
+        return 0;
+    }
+    if (MH_CreateHook(present, reinterpret_cast<LPVOID>(&HookPresent),
+                      reinterpret_cast<LPVOID*>(&g_realPresent)) != MH_OK) {
+        Log::Info(L"覆盖层：挂钩 Present 失败");
+        return 0;
+    }
+    MH_EnableHook(present);
+    Log::Info(L"覆盖层：Present 挂钩安装完成");
+    return 0;
+}
+
+}  // namespace
+
 void Init() {
-    std::thread([] {
-        void* present = nullptr;
-        if (!FindPresentAddress(&present)) {
-            Log::Info(L"覆盖层：创建临时 D3D 设备失败，未安装 Present 挂钩");
-            return;
-        }
-        if (MH_CreateHook(present, reinterpret_cast<LPVOID>(&HookPresent),
-                          reinterpret_cast<LPVOID*>(&g_realPresent)) != MH_OK) {
-            Log::Info(L"覆盖层：挂钩 Present 失败");
-            return;
-        }
-        MH_EnableHook(present);
-        Log::Info(L"覆盖层：Present 挂钩安装完成");
-    }).detach();
+    // 注意：不用 std::thread —— 在 DllMain 里启动 CRT 线程会触碰加载器锁。
+    HANDLE thread = CreateThread(nullptr, 0, InstallThread, nullptr, 0, nullptr);
+    if (thread) CloseHandle(thread);
 }
 
 bool IsVisible() { return g_visible.load(); }

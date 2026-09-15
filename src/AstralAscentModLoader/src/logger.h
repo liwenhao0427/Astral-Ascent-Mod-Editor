@@ -6,4 +6,8 @@
 namespace Log {
     void Init(const std::wstring& gameDir);
     void Info(const std::wstring& msg);
+
+    // ImGui 断言回调（见 third_party/imgui/imconfig.h）：
+    // 把断言内容写进日志，而不是调用 assert() 弹出 CRT 对话框。
+    void Assert(const char* expr, const char* file, int line);
 }

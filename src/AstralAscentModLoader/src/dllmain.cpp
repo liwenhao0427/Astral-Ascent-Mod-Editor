@@ -24,7 +24,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
         const std::wstring dir = GameDir();
         Log::Init(dir);
-        Log::Info(L"==== Astral Ascent Mod Loader v0.3.0 加载 ====");
+        Log::Info(L"==== Astral Ascent Mod Loader v0.4.0 加载 ====");
 
         // 在 exe 入口点之前完成挂钩，确保能拦截启动阶段的数据读取。
         FileRedirect::Init(dir);
