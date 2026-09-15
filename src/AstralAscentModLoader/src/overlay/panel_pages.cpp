@@ -1,3 +1,6 @@
+#define NOMINMAX
+#include <windows.h>
+
 #include "panel_pages.h"
 
 #include <cstdint>
@@ -9,6 +12,8 @@
 #include "imgui.h"
 
 #include "../file_redirect.h"
+#include "../loader_config.h"
+#include "../logger.h"
 #include "../scan/scanner.h"
 #include "panel.h"
 #include "panel_theme.h"
@@ -16,6 +21,15 @@
 
 namespace Panel {
 namespace {
+
+std::wstring GameDir() {
+    wchar_t buffer[MAX_PATH]{};
+    const DWORD count = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
+    if (count == 0) return {};
+    std::wstring full(buffer, count);
+    const size_t slash = full.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? std::wstring() : full.substr(0, slash + 1);
+}
 
 Scanner::ValueType g_type = Scanner::ValueType::Int32;
 char g_scanText[64] = "";
@@ -259,6 +273,24 @@ void DrawFeaturesPage() {
 
     ImGui::Dummy(ImVec2(0.0f, Metrics::CardGap));
 
+    CardBegin("##feat_console");
+    SectionTitle("引擎调试台（B10）");
+    const std::wstring dir = GameDir();
+    bool debugConsole = LoaderConfig::GetBool(dir, "debug_console", false);
+    if (ToggleRow("启动时打开引擎自带调试台", &debugConsole,
+                  "打开后写入 mods/loader.ini，加载器会在游戏读取环境变量前设置 "
+                  "CHOWDREN_SHOW_DEBUGGER=1，重开游戏生效。"))
+        LoaderConfig::SetBool(dir, "debug_console", debugConsole);
+    if (ImGui::Button("打开加载器日志控制台")) Log::EnableConsole();
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Text, Log::ConsoleEnabled() ? Colors::Ok : Colors::TextHint);
+    ImGui::TextUnformatted(Log::ConsoleEnabled() ? "已打开" : "未打开");
+    ImGui::PopStyleColor();
+    Hint("日志控制台会实时显示本加载器的日志（与 aa_ModLoader.log 内容一致）。");
+    CardEnd();
+
+    ImGui::Dummy(ImVec2(0.0f, Metrics::CardGap));
+
     CardBegin("##feat_wip");
     SectionTitle("逻辑功能（待定位地址后接线）");
     bool dummy = false;
@@ -276,7 +308,7 @@ void DrawFeaturesPage() {
 
 void DrawAboutPage() {
     CardBegin("##about_info");
-    SectionTitle("Astral Ascent Mod Loader v0.5.0");
+    SectionTitle("Astral Ascent Mod Loader v0.6.0");
     ImGui::BulletText("F1：显示 / 隐藏面板");
     ImGui::BulletText("引擎：Chowdren v1375（Construct 原生运行时，无脚本层）");
     ImGui::BulletText("数据覆盖：mods/overrides 下同名文件替换游戏只读数据读取");

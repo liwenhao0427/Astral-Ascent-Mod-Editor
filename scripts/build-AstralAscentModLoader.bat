@@ -25,6 +25,7 @@ cl /nologo /std:c++17 /utf-8 /EHsc /LD /O2 /MT /DUNICODE /D_UNICODE /bigobj ^
    /I"%MINHOOK_DIR%\include" /I"%ROOT%\third_party\imgui" /I"%ROOT%\third_party\imgui\backends" ^
    "%SRC%\src\dllmain.cpp" ^
    "%SRC%\src\logger.cpp" ^
+   "%SRC%\src\loader_config.cpp" ^
    "%SRC%\src\file_redirect.cpp" ^
    "%SRC%\src\version_proxy.cpp" ^
    "%SRC%\src\scan\scanner.cpp" ^
@@ -33,6 +34,8 @@ cl /nologo /std:c++17 /utf-8 /EHsc /LD /O2 /MT /DUNICODE /D_UNICODE /bigobj ^
    "%SRC%\src\overlay\panel_theme.cpp" ^
    "%SRC%\src\overlay\panel_widgets.cpp" ^
    "%SRC%\src\overlay\panel_pages.cpp" ^
+   "%SRC%\src\overlay\panel_values.cpp" ^
+   "%SRC%\src\overlay\mods_tool.cpp" ^
    "%ROOT%\third_party\imgui\imgui.cpp" ^
    "%ROOT%\third_party\imgui\imgui_draw.cpp" ^
    "%ROOT%\third_party\imgui\imgui_tables.cpp" ^

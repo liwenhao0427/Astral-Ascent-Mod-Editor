@@ -17,6 +17,7 @@ enum class Page {
     Overview = 0,
     Scan,
     Values,
+    ValuesEdit,
     Features,
     About,
 };
@@ -36,6 +37,7 @@ const NavItem kNavItems[] = {
     {Page::Overview, "概览"},
     {Page::Scan, "内存扫描"},
     {Page::Values, "收藏数值"},
+    {Page::ValuesEdit, "数值调整"},
     {Page::Features, "功能开关"},
     {Page::About, "关于"},
 };
@@ -134,7 +136,7 @@ void DrawTitleBar() {
 
     ImGui::SetCursorScreenPos(ImVec2(winPos.x + 10.0f, winPos.y + 8.0f));
     ImGui::PushStyleColor(ImGuiCol_Text, Colors::TextTitle);
-    ImGui::Text("%s  v0.5.0", kTitle);
+    ImGui::Text("%s  v0.6.0", kTitle);
     ImGui::PopStyleColor();
 
     ImGui::SetCursorScreenPos(ImVec2(winPos.x + width - 26.0f, winPos.y + 4.0f));
@@ -174,6 +176,7 @@ void DrawActivePage() {
         case Page::Overview: DrawOverviewPage(); break;
         case Page::Scan: DrawScanPage(); break;
         case Page::Values: DrawValuesPage(); break;
+        case Page::ValuesEdit: DrawValuesEditPage(); break;
         case Page::Features: DrawFeaturesPage(); break;
         case Page::About: DrawAboutPage(); break;
     }

@@ -11,6 +11,7 @@ namespace {
 
 std::mutex g_mutex;
 std::wstring g_path;
+bool g_consoleEnabled = false;
 
 std::string ToUtf8(const std::wstring& w) {
     if (w.empty()) return {};
@@ -25,6 +26,11 @@ std::string ToUtf8(const std::wstring& w) {
 
 // 调用者需持有 g_mutex。
 void WriteRaw(const std::string& utf8) {
+    if (g_consoleEnabled) {
+        fputs(utf8.c_str(), stdout);
+        fputc('\n', stdout);
+        fflush(stdout);
+    }
     if (g_path.empty()) return;
 
     SYSTEMTIME st{};
@@ -58,5 +64,21 @@ void Assert(const char* expr, const char* file, int line) {
     std::lock_guard<std::mutex> lock(g_mutex);
     WriteRaw(buf);
 }
+
+void EnableConsole() {
+    if (g_consoleEnabled) return;
+    if (!AllocConsole()) {
+        // 已经存在控制台（例如引擎自己的调试台）时直接复用。
+        if (!AttachConsole(ATTACH_PARENT_PROCESS) && !GetConsoleWindow()) return;
+    }
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleTitleW(L"Astral Ascent Mod Loader 日志");
+    FILE* file = nullptr;
+    freopen_s(&file, "CONOUT$", "w", stdout);
+    g_consoleEnabled = true;
+    Info(L"日志控制台已打开，后续日志同时输出到这里");
+}
+
+bool ConsoleEnabled() { return g_consoleEnabled; }
 
 }  // namespace Log

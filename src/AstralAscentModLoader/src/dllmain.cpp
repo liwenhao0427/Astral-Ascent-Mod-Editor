@@ -3,6 +3,7 @@
 #include <string>
 
 #include "file_redirect.h"
+#include "loader_config.h"
 #include "logger.h"
 #include "overlay/overlay.h"
 
@@ -30,9 +31,15 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
         wchar_t head[192];
         swprintf_s(head,
-                   L"==== Astral Ascent Mod Loader v0.5.0 加载（第 %d 次 attach，模块 %p）====",
+                   L"==== Astral Ascent Mod Loader v0.6.0 加载（第 %d 次 attach，模块 %p）====",
                    g_attachCount, static_cast<void*>(module));
         Log::Info(head);
+
+        // 此刻早于游戏读取环境变量，因此在 DllMain 里设置即可让 Chowdren 自己开调试台。
+        if (LoaderConfig::GetBool(dir, "debug_console", false)) {
+            SetEnvironmentVariableW(L"CHOWDREN_SHOW_DEBUGGER", L"1");
+            Log::Info(L"已按 mods/loader.ini 开启引擎调试台（CHOWDREN_SHOW_DEBUGGER=1）");
+        }
 
         // 在 exe 入口点之前完成挂钩，确保能拦截启动阶段的数据读取。
         FileRedirect::Init(dir);

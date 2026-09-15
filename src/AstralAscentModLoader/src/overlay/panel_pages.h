@@ -18,6 +18,7 @@ PageStatus QueryStatus();
 void DrawOverviewPage();
 void DrawScanPage();
 void DrawValuesPage();
+void DrawValuesEditPage();
 void DrawFeaturesPage();
 void DrawAboutPage();
 

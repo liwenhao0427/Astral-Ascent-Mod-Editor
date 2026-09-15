@@ -84,6 +84,28 @@ bool IntSliderRow(const char* label, int* value, int min, int max, const char* h
     return changed;
 }
 
+bool InputFloatRow(const char* label, float* value, const char* fmt, const char* hint) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine();
+    const float width = ImGui::GetContentRegionAvail().x - 60.0f;
+    ImGui::SetNextItemWidth(width > 80.0f ? width : 80.0f);
+    const bool changed = ImGui::InputFloat(UniqueId(label).c_str(), value, 0.0f, 0.0f, fmt);
+    if (hint) Hint(hint);
+    return changed;
+}
+
+bool InputIntRow(const char* label, int* value, const char* hint) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine();
+    const float width = ImGui::GetContentRegionAvail().x - 60.0f;
+    ImGui::SetNextItemWidth(width > 80.0f ? width : 80.0f);
+    const bool changed = ImGui::InputInt(UniqueId(label).c_str(), value);
+    if (hint) Hint(hint);
+    return changed;
+}
+
 void ValueRow(const char* label, const char* fmt, ...) {
     char buffer[256];
     va_list args;

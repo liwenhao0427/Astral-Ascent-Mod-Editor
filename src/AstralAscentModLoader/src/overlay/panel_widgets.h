@@ -23,6 +23,11 @@ bool SliderRow(const char* label, float* value, float min, float max,
                const char* fmt = "%.2f", const char* hint = nullptr);
 bool IntSliderRow(const char* label, int* value, int min, int max, const char* hint = nullptr);
 
+// 一行：左标签 + 输入框（Float / Int）。
+bool InputFloatRow(const char* label, float* value, const char* fmt = "%.4g",
+                   const char* hint = nullptr);
+bool InputIntRow(const char* label, int* value, const char* hint = nullptr);
+
 // 一行：左标签 + 只读数值（用于状态展示）。
 void ValueRow(const char* label, const char* fmt, ...);
 
