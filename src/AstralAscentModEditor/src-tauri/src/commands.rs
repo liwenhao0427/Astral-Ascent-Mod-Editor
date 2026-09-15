@@ -293,15 +293,20 @@ pub fn check_patches(
 ) -> Result<Vec<String>, String> {
     let dir = ensure_game_dir(&game_dir)?;
     let mut active = Vec::new();
+    // 单项修改会有数百条补丁指向同一份文件，这里按目标文件缓存，避免反复读盘。
+    let mut cache: HashMap<String, Option<serde_json::Value>> = HashMap::new();
     for payload in &patches {
         if payload.changes.is_empty() {
             continue;
         }
-        let Ok(root) = game_data::load(&dir, &payload.target) else {
+        let root = cache
+            .entry(payload.target.clone())
+            .or_insert_with(|| game_data::load(&dir, &payload.target).ok());
+        let Some(root) = root.as_ref() else {
             continue;
         };
         let all_applied = payload.changes.iter().all(|(path, new_value, _)| {
-            features::get_pointer(&root, path)
+            features::get_pointer(root, path)
                 .map(|current| current == new_value)
                 .unwrap_or(false)
         });

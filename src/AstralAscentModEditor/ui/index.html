@@ -28,16 +28,26 @@
   <div class="body">
     <nav class="sidenav">
       <button class="nav-item active" data-view="features">功能模组</button>
+      <button class="nav-item" data-view="items">单项修改</button>
       <button class="nav-item" data-view="values">数值配置</button>
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-      <div class="nav-note">v0.2.0</div>
+      <div class="nav-note">v0.3.0</div>
     </nav>
 
     <main class="content">
       <section class="view active" id="view-features">
         <div id="featuresContainer"></div>
+      </section>
+
+      <section class="view" id="view-items">
+        <div class="toolbar">
+          <input id="itemSearch" class="search-input" spellcheck="false"
+                 placeholder="搜索单项：法术名 / 房间名 / 催化名 / 数值用途…" />
+          <span class="dim" id="itemHint">每个单项都能单独改数值、单独决定是否启用</span>
+        </div>
+        <div id="itemsContainer"></div>
       </section>
 
       <section class="view" id="view-values">
@@ -76,6 +86,8 @@
           <p class="hint">
             本工具直接修改游戏根目录下的 Construct 数据文件（c2array / c2dictionary），
             改动会在下次启动游戏时生效；写入前自动备份，可一键还原。<br />
+            「功能模组」按作者分享的整份改动收纳；「单项修改」把每份 Mod 的改动
+            拆成可单独编辑、单独启用的条目，来源与作用在条目上都有说明。<br />
             功能模组来自社区分享的改动，已提取为精准补丁：应用前会比对期望原值，
             与当前版本不一致时会提示但不阻止（可能只是游戏更新了）。
           </p>
