@@ -1,191 +1,267 @@
 #include "panel.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <string>
-#include <vector>
 
 #include "imgui.h"
 
-#include "../file_redirect.h"
-#include "../scan/scanner.h"
+#include "overlay.h"
+#include "panel_pages.h"
+#include "panel_theme.h"
+#include "panel_widgets.h"
 
 namespace Panel {
 namespace {
 
-Scanner::ValueType g_type = Scanner::ValueType::Int32;
-char g_scanText[64] = "";
-char g_writeText[64] = "";
-std::string g_status;
-
-uint64_t g_cachedGen = 0;
-std::vector<Scanner::Entry> g_cached;
-
-struct Favorite {
-    std::string label;
-    uintptr_t address;
-    Scanner::ValueType type;
-    char write[32];
+enum class Page {
+    Overview = 0,
+    Scan,
+    Values,
+    Features,
+    About,
 };
-std::vector<Favorite> g_favorites;
-char g_favLabel[64] = "收藏项";
 
-double ParseOrZero(const char* text) { return text ? std::strtod(text, nullptr) : 0.0; }
+enum class ConfirmAction {
+    None = 0,
+    ClearScan,
+    ClearFavorites,
+};
 
-std::string AddrId(uintptr_t address) {
-    char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%016llX",
-                  static_cast<unsigned long long>(address));
-    return buffer;
+struct NavItem {
+    Page page;
+    const char* label;
+};
+
+const NavItem kNavItems[] = {
+    {Page::Overview, "概览"},
+    {Page::Scan, "内存扫描"},
+    {Page::Values, "收藏数值"},
+    {Page::Features, "功能开关"},
+    {Page::About, "关于"},
+};
+
+constexpr const char* kTitle = "Astral Ascent 控制面板";
+constexpr const char* kPanelId = "##AAModPanel";
+constexpr const char* kConfirmId = "##AAConfirm";
+
+Page g_page = Page::Overview;
+float g_scale = 1.0f;
+ConfirmAction g_confirm = ConfirmAction::None;
+bool g_confirmRequested = false;
+
+// 危险操作的实际执行体（二次确认后才调用）。
+void RunConfirmedAction() {
+    if (g_confirm == ConfirmAction::ClearScan) DoClearScan();
+    if (g_confirm == ConfirmAction::ClearFavorites) DoClearFavorites();
+    g_confirm = ConfirmAction::None;
 }
 
-void DrawScanTab() {
-    int type = g_type == Scanner::ValueType::Int32 ? 0 : 1;
-    ImGui::TextUnformatted("数值类型:");
-    ImGui::SameLine();
-    ImGui::RadioButton("整数 Int32", &type, 0);
-    ImGui::SameLine();
-    ImGui::RadioButton("浮点 Float", &type, 1);
-    g_type = type == 0 ? Scanner::ValueType::Int32 : Scanner::ValueType::Float;
+void DrawStatusBar() {
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float height = Metrics::StatusBarHeight;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + height),
+                        ImGui::GetColorU32(Colors::TitleBar));
 
-    ImGui::SetNextItemWidth(160);
-    ImGui::InputText("要搜索/写入的数值", g_scanText, sizeof(g_scanText));
+    const PageStatus status = QueryStatus();
 
-    if (ImGui::Button("首次扫描")) {
-        std::string error;
-        if (!Scanner::FirstScan(g_type, g_scanText, error)) g_status = error;
-        else g_status = "扫描中...";
+    char buffer[256];
+    snprintf(buffer, sizeof(buffer), "扫描结果 %zu    收藏 %zu    数据覆盖 %s",
+             status.scanResults, status.favorites,
+             status.overrideEnabled ? "开启" : "关闭");
+
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + 10.0f, origin.y + 5.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::TextBody);
+    ImGui::TextUnformatted(buffer);
+    ImGui::PopStyleColor();
+
+    ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + height));
+}
+
+void DrawFooterBar(const ImVec2& origin) {
+    const float width = ImGui::GetWindowWidth();
+    const float height = Metrics::FooterBarHeight;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + height),
+                        ImGui::GetColorU32(Colors::TitleBar));
+
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + 10.0f, origin.y + 5.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::TextHint);
+    ImGui::TextUnformatted("缩放");
+    ImGui::PopStyleColor();
+
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + 44.0f, origin.y + 3.0f));
+    if (ImGui::SmallButton("-##scale")) {
+        g_scale -= Metrics::ScaleStep;
+        ApplyScale(g_scale);
     }
-    ImGui::SameLine();
-    if (ImGui::Button("重置")) {
-        Scanner::Clear();
-        g_status.clear();
+    ImGui::SameLine(0.0f, 4.0f);
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::Accent);
+    ImGui::Text("%.2fx", g_scale);
+    ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, 6.0f);
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 2.0f);
+    if (ImGui::SmallButton("+##scale")) {
+        g_scale += Metrics::ScaleStep;
+        ApplyScale(g_scale);
     }
-    ImGui::SameLine();
-    ImGui::Text("结果: %zu%s", Scanner::Count(), Scanner::IsBusy() ? "（扫描中）" : "");
-
-    ImGui::SeparatorText("过滤（改一下游戏内数值再点）");
-    if (ImGui::Button("未变")) { std::string e; Scanner::NextScan(g_type, Scanner::Filter::Unchanged, g_scanText, e); }
-    ImGui::SameLine();
-    if (ImGui::Button("变化")) { std::string e; Scanner::NextScan(g_type, Scanner::Filter::Changed, g_scanText, e); }
-    ImGui::SameLine();
-    if (ImGui::Button("变大")) { std::string e; Scanner::NextScan(g_type, Scanner::Filter::Increased, g_scanText, e); }
-    ImGui::SameLine();
-    if (ImGui::Button("变小")) { std::string e; Scanner::NextScan(g_type, Scanner::Filter::Decreased, g_scanText, e); }
-    ImGui::SameLine();
-    if (ImGui::Button("等于")) { std::string e; Scanner::NextScan(g_type, Scanner::Filter::Exact, g_scanText, e); }
-
-    ImGui::SetNextItemWidth(120);
-    ImGui::InputText("写入值", g_writeText, sizeof(g_writeText));
-    ImGui::SameLine();
-    if (ImGui::Button("写入全部结果")) {
-        const double value = ParseOrZero(g_writeText);
-        for (const auto& entry : Scanner::Snapshot())
-            Scanner::WriteValue(g_type, entry.address, value);
+    ImGui::SameLine(0.0f, 8.0f);
+    if (ImGui::SmallButton("重置##scale")) {
+        g_scale = 1.0f;
+        ApplyScale(g_scale);
     }
 
-    if (!g_status.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", g_status.c_str());
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + width - 110.0f, origin.y + 5.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::TextHint);
+    ImGui::TextUnformatted("F1 显示/隐藏");
+    ImGui::PopStyleColor();
+}
 
-    if (g_cachedGen != Scanner::Generation()) {
-        g_cached = Scanner::Snapshot();
-        g_cachedGen = Scanner::Generation();
+void DrawTitleBar() {
+    const ImVec2 winPos = ImGui::GetWindowPos();
+    const float width = ImGui::GetWindowWidth();
+    const float height = Metrics::TitleBarHeight;
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(winPos, ImVec2(winPos.x + width, winPos.y + height),
+                        ImGui::GetColorU32(Colors::TitleBar), Metrics::WindowRounding,
+                        ImDrawFlags_RoundCornersTop);
+    draw->AddLine(ImVec2(winPos.x, winPos.y + height),
+                  ImVec2(winPos.x + width, winPos.y + height),
+                  ImGui::GetColorU32(Colors::CardBorder));
+
+    ImGui::SetCursorScreenPos(ImVec2(winPos.x + 10.0f, winPos.y + 8.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::TextTitle);
+    ImGui::Text("%s  v0.5.0", kTitle);
+    ImGui::PopStyleColor();
+
+    ImGui::SetCursorScreenPos(ImVec2(winPos.x + width - 26.0f, winPos.y + 4.0f));
+    if (ImGui::SmallButton("x##close")) Overlay::SetVisible(false);
+
+    // 拖动区：覆盖标题栏左侧空白；最后绘制，避免挡住关闭按钮。
+    ImGui::SetCursorScreenPos(winPos);
+    ImGui::InvisibleButton("##drag", ImVec2(width - 34.0f, height));
+    if (ImGui::IsItemActive()) {
+        const ImVec2 delta = ImGui::GetIO().MouseDelta;
+        ImGui::SetWindowPos(ImVec2(winPos.x + delta.x, winPos.y + delta.y));
     }
+}
 
-    ImGui::BeginChild("results", ImVec2(0, 0), ImGuiChildFlags_Borders);
-    const size_t limit = g_cached.size() < 300 ? g_cached.size() : 300;
-    for (size_t i = 0; i < limit; ++i) {
-        const auto& entry = g_cached[i];
-        double value = 0;
-        const bool ok = Scanner::ReadValue(g_type, entry.address, value);
-        ImGui::Text("%016llX = %s", static_cast<unsigned long long>(entry.address),
-                    ok ? Scanner::FormatValue(g_type, value).c_str() : "读取失败");
-        ImGui::SameLine();
-        const std::string id = AddrId(entry.address);
-        if (ImGui::SmallButton(("写入##" + id).c_str()))
-            Scanner::WriteValue(g_type, entry.address, ParseOrZero(g_writeText));
-        ImGui::SameLine();
-        if (ImGui::SmallButton(("收藏##" + id).c_str())) {
-            Favorite fav;
-            fav.label = g_favLabel;
-            fav.address = entry.address;
-            fav.type = g_type;
-            fav.write[0] = '\0';
-            g_favorites.push_back(fav);
+void DrawNavBar() {
+    ImGui::BeginChild("##nav", ImVec2(Metrics::NavWidth, 0.0f), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 2.0f));
+    for (const NavItem& item : kNavItems) {
+        const bool active = g_page == item.page;
+        ImGui::PushStyleColor(ImGuiCol_Text, active ? Colors::Accent : Colors::TextBody);
+        ImGui::PushID(static_cast<int>(item.page));
+        if (ImGui::Selectable(item.label, active, 0, ImVec2(0.0f, Metrics::NavItemHeight))) {
+            g_page = item.page;
         }
+        ImGui::PopID();
+        ImGui::PopStyleColor();
     }
-    if (g_cached.size() > limit)
-        ImGui::TextDisabled("（仅显示前 %zu / %zu 条）", limit, g_cached.size());
+    ImGui::PopStyleVar();
     ImGui::EndChild();
 }
 
-void DrawFavoritesTab() {
-    ImGui::SetNextItemWidth(160);
-    ImGui::InputText("新收藏名称", g_favLabel, sizeof(g_favLabel));
-
-    if (g_favorites.empty()) ImGui::TextDisabled("在\"扫描\"页找到地址后点\"收藏\"。");
-
-    int removeIndex = -1;
-    for (int i = 0; i < static_cast<int>(g_favorites.size()); ++i) {
-        auto& fav = g_favorites[i];
-        double value = 0;
-        const bool ok = Scanner::ReadValue(fav.type, fav.address, value);
-        ImGui::PushID(i);
-        ImGui::Text("%s  [%s]  %016llX = %s", fav.label.c_str(),
-                    fav.type == Scanner::ValueType::Int32 ? "Int32" : "Float",
-                    static_cast<unsigned long long>(fav.address),
-                    ok ? Scanner::FormatValue(fav.type, value).c_str() : "?");
-        ImGui::SetNextItemWidth(120);
-        ImGui::InputText("##w", fav.write, sizeof(fav.write));
-        ImGui::SameLine();
-        if (ImGui::Button("写入")) Scanner::WriteValue(fav.type, fav.address, ParseOrZero(fav.write));
-        ImGui::SameLine();
-        if (ImGui::Button("删除")) removeIndex = i;
-        ImGui::Separator();
-        ImGui::PopID();
+void DrawActivePage() {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
+    ImGui::BeginChild("##page", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
+    switch (g_page) {
+        case Page::Overview: DrawOverviewPage(); break;
+        case Page::Scan: DrawScanPage(); break;
+        case Page::Values: DrawValuesPage(); break;
+        case Page::Features: DrawFeaturesPage(); break;
+        case Page::About: DrawAboutPage(); break;
     }
-    if (removeIndex >= 0) g_favorites.erase(g_favorites.begin() + removeIndex);
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
 }
 
-void DrawFeaturesTab() {
-    bool enabled = FileRedirect::IsEnabled();
-    if (ImGui::Checkbox("数据文件覆盖", &enabled)) FileRedirect::SetEnabled(enabled);
-    ImGui::SameLine();
-    ImGui::TextDisabled("(mods/overrides 覆盖开关)");
+void DrawConfirmPopup() {
+    if (g_confirmRequested) {
+        ImGui::OpenPopup(kConfirmId);
+        g_confirmRequested = false;
+    }
 
-    ImGui::SeparatorText("逻辑功能（待定位地址后接线）");
-    bool dummy = false;
-    ImGui::BeginDisabled();
-    ImGui::Checkbox("无限冲刺", &dummy);
-    ImGui::Checkbox("快速重试", &dummy);
-    ImGui::Checkbox("无敌", &dummy);
-    ImGui::EndDisabled();
-    ImGui::TextDisabled("用\"扫描\"页找到内存地址后，把它们接到这里即可开关。");
-}
+    ImGui::SetNextWindowSize(ImVec2(360.0f, 0.0f), ImGuiCond_Always);
+    if (!ImGui::BeginPopupModal(kConfirmId, nullptr,
+                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                    ImGuiWindowFlags_NoTitleBar)) {
+        return;
+    }
 
-void DrawAboutTab() {
-    ImGui::TextUnformatted("Astral Ascent Mod Loader v0.4.3");
+    const char* text = g_confirm == ConfirmAction::ClearScan ? "确定要清空当前扫描结果吗？"
+                                                             : "确定要清空全部收藏数值吗？";
+    ImGui::PushStyleColor(ImGuiCol_Text, Colors::Warn);
+    ImGui::TextUnformatted("确认执行");
+    ImGui::PopStyleColor();
     ImGui::Separator();
-    ImGui::BulletText("F1：显示/隐藏本面板");
-    ImGui::BulletText("数据覆盖：mods/overrides 下的同名文件替换游戏只读数据读取");
-    ImGui::BulletText("扫描器：内存数值搜索（Int32/Float），可过滤、写入、收藏");
-    ImGui::BulletText("字体：自动加载系统思源黑体/微软雅黑/黑体，中文不再显示为方块");
-    ImGui::BulletText("引擎：Chowdren（Construct 原生运行时）");
+    ImGui::TextWrapped("%s", text);
+    ImGui::Spacing();
+    ImGui::TextWrapped("仅影响本 Mod 的运行时数据，不会改动游戏本体或存档。");
+
+    ImGui::Spacing();
+    const float buttonWidth = 110.0f;
+    if (ImGui::Button("取消", ImVec2(buttonWidth, 0.0f))) {
+        g_confirm = ConfirmAction::None;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - buttonWidth - 12.0f);
+    if (DangerButton("确认执行", ImVec2(buttonWidth, 0.0f))) {
+        RunConfirmedAction();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 }  // namespace
 
-void Draw() {
-    ImGui::SetNextWindowSize(ImVec2(700, 520), ImGuiCond_FirstUseEver);
-    ImGui::Begin("Astral Ascent Mod 面板（F1 隐藏）");
+void RequestClearScan() {
+    g_confirm = ConfirmAction::ClearScan;
+    g_confirmRequested = true;
+}
 
-    if (ImGui::BeginTabBar("tabs")) {
-        if (ImGui::BeginTabItem("扫描")) { DrawScanTab(); ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem("数值")) { DrawFavoritesTab(); ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem("功能")) { DrawFeaturesTab(); ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem("关于")) { DrawAboutTab(); ImGui::EndTabItem(); }
-        ImGui::EndTabBar();
-    }
+void RequestClearFavorites() {
+    g_confirm = ConfirmAction::ClearFavorites;
+    g_confirmRequested = true;
+}
+
+void Draw() {
+    ImGui::SetNextWindowSize(ImVec2(760.0f, 560.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(80.0f, 60.0f), ImGuiCond_FirstUseEver);
+    ImGui::Begin(kPanelId, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse);
+
+    DrawTitleBar();
+
+    const float bodyHeight =
+        ImGui::GetWindowHeight() - Metrics::TitleBarHeight - Metrics::FooterBarHeight;
+    ImGui::SetCursorPos(ImVec2(0.0f, Metrics::TitleBarHeight));
+    ImGui::BeginChild("##body", ImVec2(0.0f, bodyHeight > 0.0f ? bodyHeight : 0.0f),
+                      ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
+    DrawNavBar();
+    ImGui::SameLine(0.0f, 0.0f);
+
+    ImGui::BeginChild("##content", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar);
+    DrawStatusBar();
+    DrawActivePage();
+    ImGui::EndChild();
+
+    ImGui::EndChild();
+
+    const ImVec2 winPos = ImGui::GetWindowPos();
+    const ImVec2 footerOrigin(
+        winPos.x, winPos.y + ImGui::GetWindowHeight() - Metrics::FooterBarHeight);
+    DrawFooterBar(footerOrigin);
+
     ImGui::End();
+
+    DrawConfirmPopup();
 }
 
 }  // namespace Panel

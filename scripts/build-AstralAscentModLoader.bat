@@ -30,6 +30,9 @@ cl /nologo /std:c++17 /utf-8 /EHsc /LD /O2 /MT /DUNICODE /D_UNICODE /bigobj ^
    "%SRC%\src\scan\scanner.cpp" ^
    "%SRC%\src\overlay\overlay.cpp" ^
    "%SRC%\src\overlay\panel.cpp" ^
+   "%SRC%\src\overlay\panel_theme.cpp" ^
+   "%SRC%\src\overlay\panel_widgets.cpp" ^
+   "%SRC%\src\overlay\panel_pages.cpp" ^
    "%ROOT%\third_party\imgui\imgui.cpp" ^
    "%ROOT%\third_party\imgui\imgui_draw.cpp" ^
    "%ROOT%\third_party\imgui\imgui_tables.cpp" ^

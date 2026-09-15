@@ -30,7 +30,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
         wchar_t head[192];
         swprintf_s(head,
-                   L"==== Astral Ascent Mod Loader v0.4.3 加载（第 %d 次 attach，模块 %p）====",
+                   L"==== Astral Ascent Mod Loader v0.5.0 加载（第 %d 次 attach，模块 %p）====",
                    g_attachCount, static_cast<void*>(module));
         Log::Info(head);
 

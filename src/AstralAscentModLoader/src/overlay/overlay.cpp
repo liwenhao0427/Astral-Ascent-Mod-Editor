@@ -15,6 +15,7 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "panel.h"
+#include "panel_theme.h"
 
 #include "../logger.h"
 
@@ -273,6 +274,7 @@ void InitImGui(IDXGISwapChain* swap) {
     io.IniFilename = nullptr;
     LoadPanelFont(16.0f);
     ImGui::StyleColorsDark();
+    Panel::ApplyGlobalTheme();
     ImGui_ImplWin32_Init(g_hwnd);
     ImGui_ImplDX11_Init(g_device, g_context);
 

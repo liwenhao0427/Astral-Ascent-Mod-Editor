@@ -10,20 +10,23 @@
 
 ## 当前包含的 Mod
 
-### 1. Astral Ascent Mod Loader v0.4.3（加载器 + 局内面板）
+### 1. Astral Ascent Mod Loader v0.5.0（加载器 + 局内面板）
 
 - 代理 `version.dll`，被游戏加载后安装文件挂钩。
 - 把游戏对 `mods\overrides\` 下同名文件的只读打开重定向到覆盖文件（类 Hades ModImport）。
-- **局内控制面板**：挂钩 DXGI `Present` + ImGui 绘制，`F1` 显示/隐藏。
-  - **扫描**页：内存数值搜索（Int32/Float），首次扫描 + 未变/变化/变大/变小/等于 过滤，可写入、可收藏。用来找玩家属性、冲刺计数等运行时数值。
-  - **数值**页：收藏地址的实时显示与修改。
-  - **功能**页：数据文件覆盖开关（可运行时关闭）。
-  - **关于**页：版本与热键。
-- **中文字体**：面板启动时依次尝试 游戏目录 `fonts\` 下的 TrueType 中文字体 → 系统思源黑体/黑体/微软雅黑/宋体，找到即用。之前的中文方块问题源于 ImGui 内置字体不含汉字。
+- **局内控制面板**：挂钩 DXGI `Present` + ImGui 绘制，`F1` 显示/隐藏，按《Mod 开发 AI 执行指南》§6 布局重做：
+  - 自绘标题栏（可拖动、右上角关闭）。
+  - **左侧竖排导航**（概览 / 内存扫描 / 收藏数值 / 功能开关 / 关于）。
+  - 顶部**状态条**：扫描结果数、收藏数、数据覆盖开关。
+  - 内容一律装进**卡片**，每张卡片带灰色脚注说明边界与副作用。
+  - 底部**缩放条**：0.6x ~ 2.5x 与重置（同时缩放字体与间距）。
+  - **危险操作二次确认**（清空扫描结果 / 清空全部收藏），并说明不影响游戏本体与存档。
+  - **内存扫描**页：Int32/Float 首次扫描 + 未变/变化/变大/变小/等于 过滤、写入全部、逐条写入与收藏。
+  - **收藏数值**页：实时读取、写入、删除、清空。
+  - **功能开关**页：数据文件覆盖总开关；无限冲刺/无敌/零冷却/快速重试等待定位地址后接线。
+- **中文字体**：面板启动时依次尝试 游戏目录 `fonts\` 下的 TrueType 中文字体 → 系统思源黑体/黑体/微软雅黑/宋体，找到即用。
 - **异常可见化**：ImGui 全部断言改写进 `aa_ModLoader.log`（Release 下 `assert()` 会弹可关闭的 CRT 对话框，且看不到断言内容）。
-- **稳定性加固**：Present 挂钩安装改到 `CreateThread` 并延后 200ms（避开 DllMain 加载器锁）；设备丢失（切分辨率/独占全屏）时跳过绘制；渲染回调整体 try/catch。
-- **修复 `887A0001`（DXGI_ERROR_INVALID_CALL）**：新增 `IDXGISwapChain::ResizeBuffers` 挂钩，在游戏调整缓冲区前释放面板持有的后备缓冲区 RTV。此前只要面板持有该引用，游戏切换分辨率/全屏调用 `ResizeBuffers` 就会失败并弹出 Chowdren 自己的错误框
-  `D3D failed at ...Chowdren\extra\desktop\src\platform_d3d11.cpp:116 with 887A0001`。
+- **稳定性**：Present/ResizeBuffers 双挂钩；挂钩安装用 `CreateThread` 延后 200ms（避开 DllMain 加载器锁）；设备丢失时重建渲染资源；RTV 释放后自动重建；渲染回调整体 try/catch。
 - 日志：`aa_ModLoader.log`；设 `AA_MODLOADER_DEBUG=1` 会记录游戏读取的所有 `.json`（用于盘点可改数据）。
 
 ### 2. 初始属性调整（数据补丁）
@@ -48,6 +51,7 @@
 
 ### 2026-09-15
 
+- 加载器升级 v0.5.0：面板按《Mod 开发 AI 执行指南》§6 规范重做，拆分为 `panel_theme`（配色/尺寸令牌、整体缩放）、`panel_widgets`（卡片/行/按钮组件）、`panel_pages`（各页内容）、`panel`（窗口壳）。新增左侧竖排导航、自绘可拖动标题栏、顶部状态条、底部缩放条、危险操作二次确认。
 - 加载器升级 v0.4.3：修复「切全屏后面板消失且再也回不来」。切全屏会触发 `ResizeBuffers`，我们释放 RTV 以保证不掉帧；但 `HookPresent` 里的重建被写在 `g_rtv` 判空条件内部，RTV 一旦释放就永远不会重建。现已把 `EnsureRenderTarget` 提到判空之前，并新增 `TeardownImGui()` 处理设备丢失后的整体重建。
 - 加载器升级 v0.4.1：修复 `887A0001` 报错。根因是面板持有了后备缓冲区的 RTV 引用，导致游戏 `ResizeBuffers` 返回 `DXGI_ERROR_INVALID_CALL`（用户实测弹窗为 `D3D failed at ...platform_d3d11.cpp:116 with 887A0001`）。新增 `IDXGISwapChain` 虚表第 13 项 `ResizeBuffers` 的挂钩，在转发前释放 RTV。
 - 加载器升级 v0.4.0，修复面板的两个问题：
