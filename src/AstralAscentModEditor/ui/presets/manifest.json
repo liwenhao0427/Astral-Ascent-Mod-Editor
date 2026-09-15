@@ -42,22 +42,22 @@
       "name": "新档快速成型（低价紫月催化）",
       "group": "出门催化",
       "file": "array_voidcatalyst.json",
-      "description": "把催化解锁/升级的花费整体压低（109 项价格改为最低档），适合新档快速起战力。",
-      "warning": "改动 109 处价格，可能影响成就节奏。"
+      "description": "把所有催化的各档解锁等级压到 1（共 109 个档位），新档立刻能点满，适合快速起战力。",
+      "warning": "改动 109 个档位的解锁等级，可能影响成就节奏。"
     },
     {
       "id": "botanist_halo8",
       "name": "八光环",
       "group": "赐福与诅咒房",
       "file": "array_botanist.json",
-      "description": "植物商人的赐福选项数量改为 8 个，一次能刷出更多光环。"
+      "description": "植物商人「更多力量！」每级增加的遗物槽位由 1 改为 2（遗物即光环），点满后可挂更多光环。"
     },
     {
       "id": "botanist_halo8_refresh",
       "name": "八光环 + 赐福池/诅咒房无限刷新",
       "group": "赐福与诅咒房",
       "file": "array_botanist.json",
-      "description": "在八光环基础上，赐福池与诅咒房的刷新次数改为 1000 / 100，等于无限刷。"
+      "description": "在八光环基础上，赐福池每级重掷次数改为 1000、诅咒望远镜每级重掷次数改为 100，等于无限刷。"
     },
     {
       "id": "botanist_curse_refresh",
@@ -78,7 +78,7 @@
       "name": "灵剑增强（不含灵剑圈）",
       "group": "命中与伤害增强",
       "file": "array_hithandler.json",
-      "description": "让灵剑的命中可以触发法术命中效果，但灵剑圈不触发。改的是整张命中判定表的若干行。"
+      "description": "让灵剑的命中可以触发法术命中效果，但灵剑圈不触发。只改灵剑对应的命中行（按 Handler ID 定位）。"
     },
     {
       "id": "hithandler_sword_with_circle",

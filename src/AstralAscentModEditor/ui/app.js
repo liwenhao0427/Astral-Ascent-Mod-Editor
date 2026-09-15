@@ -523,6 +523,39 @@
     wrap.className = "item-inputs";
     const value = state.itemValues[item.id];
 
+    if (item.type === "tiers") {
+      // 扁平数组 [等级0, 数值0, 等级1, 数值1, …]，成对渲染。
+      const arr = Array.isArray(value) ? value : [];
+      for (let i = 0; i + 1 < arr.length; i += 2) {
+        const block = document.createElement("span");
+        block.className = "tier-block";
+        const tag = document.createElement("span");
+        tag.className = "tier-label";
+        tag.textContent = "档" + (i / 2 + 1);
+        const mk = (idx, title) => {
+          const input = document.createElement("input");
+          input.type = "number";
+          input.step = "1";
+          input.className = "tier-input";
+          input.value = arr[idx];
+          input.title = title;
+          input.placeholder = title;
+          input.addEventListener("input", () => {
+            const next = state.itemValues[item.id].slice();
+            next[idx] = num(input.value);
+            state.itemValues[item.id] = next;
+            refreshItemMark(item, mark);
+            updateDirty();
+          });
+          input.addEventListener("blur", () => renderItems());
+          return input;
+        };
+        block.append(tag, mk(i, "等级"), mk(i + 1, "数值"));
+        wrap.appendChild(block);
+      }
+      return wrap;
+    }
+
     if (item.type === "levels") {
       (Array.isArray(value) ? value : []).forEach((v, i) => {
         const tag = document.createElement("span");

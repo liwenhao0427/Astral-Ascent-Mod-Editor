@@ -4,48 +4,37 @@
    "id": "voidcatalyst",
    "name": "出门催化（虚空催化）",
    "file": "array_voidcatalyst.json",
-   "note": "改动下次启动新档时生效。全档等级与 20 级档召唤数量共用同一张表，两者同时启用时以最后一个生效为准。",
+   "note": "改动下次启动新档时生效。等级与效果合并在同一项内，避免 Progression token 被两处改动互相覆盖。",
    "items": [
     {
-     "id": "vc_spirit_count",
-     "group": "灵体伙伴",
-     "label": "「灵体伙伴」20 级档召唤数量",
-     "desc": "「灵体伙伴」催化在 20 级档提供的随机灵体数量（10 级档固定为 1）。原 Mod「出门 16/全回声」就是把这里改成 15 / 31。",
-     "type": "int",
-     "original": 1,
-     "suggested": 15,
-     "cells": [
-      {
-       "path": "/data/7/11/0",
-       "template": "{v}",
-       "expected": 1
-      },
-      {
-       "path": "/data/14/11/0",
-       "template": "10_1;20_{v}",
-       "expected": "10_1;20_1"
-      }
-     ]
-    },
-    {
-     "id": "vc_levels_1",
-     "group": "催化解锁等级",
-     "label": "「水晶的祝福」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r1",
+     "group": "催化档位",
+     "label": "「水晶的祝福」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv2→0.1 / Lv4→0.1 / Lv6→0.1 / Lv8→0.1 / Lv10→0.1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       2,
+      0.1,
       4,
+      0.1,
       6,
+      0.1,
       8,
-      10
+      0.1,
+      10,
+      0.1
      ],
      "suggested": [
       1,
+      0.1,
       1,
+      0.1,
       1,
+      0.1,
       1,
-      1
+      0.1,
+      1,
+      0.1
      ],
      "cells": [
       {
@@ -54,43 +43,72 @@
        "expected": 2
       },
       {
-       "path": "/data/6/1/0",
+       "path": "/data/5/1/0",
        "template": "{1}",
+       "expected": 0.1
+      },
+      {
+       "path": "/data/6/1/0",
+       "template": "{2}",
        "expected": 4
       },
       {
+       "path": "/data/7/1/0",
+       "template": "{3}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/8/1/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/1/0",
+       "template": "{5}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/10/1/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 8
       },
       {
+       "path": "/data/11/1/0",
+       "template": "{7}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/12/1/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 10
       },
       {
+       "path": "/data/13/1/0",
+       "template": "{9}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/14/1/0",
-       "template": "{0}_0.1;{1}_0.1;{2}_0.1;{3}_0.1;{4}_0.1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "2_0.1;4_0.1;6_0.1;8_0.1;10_0.1"
       }
      ]
     },
     {
-     "id": "vc_levels_2",
-     "group": "催化解锁等级",
-     "label": "「坠落的羽毛」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r2",
+     "group": "催化档位",
+     "label": "「坠落的羽毛」2 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv10→1 / Lv20→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       10,
-      20
+      1,
+      20,
+      1
      ],
      "suggested": [
+      1,
+      1,
       1,
       1
      ],
@@ -101,36 +119,56 @@
        "expected": 10
       },
       {
-       "path": "/data/6/2/0",
+       "path": "/data/5/2/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/2/0",
+       "template": "{2}",
        "expected": 20
       },
       {
+       "path": "/data/7/2/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/2/0",
-       "template": "{0}_1;{1}_1",
+       "template": "{0}_{1};{2}_{3}",
        "expected": "10_1;20_1"
       }
      ]
     },
     {
-     "id": "vc_levels_3",
-     "group": "催化解锁等级",
-     "label": "「乳光活力」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r3",
+     "group": "催化档位",
+     "label": "「乳光活力」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→2 / Lv3→2 / Lv6→2 / Lv10→2 / Lv20→2）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      2,
       3,
+      2,
       6,
+      2,
       10,
-      20
+      2,
+      20,
+      2
      ],
      "suggested": [
       1,
+      2,
       1,
+      2,
       1,
+      2,
       1,
-      1
+      2,
+      1,
+      2
      ],
      "cells": [
       {
@@ -139,51 +177,86 @@
        "expected": 1
       },
       {
-       "path": "/data/6/3/0",
+       "path": "/data/5/3/0",
        "template": "{1}",
+       "expected": 2
+      },
+      {
+       "path": "/data/6/3/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/3/0",
+       "template": "{3}",
+       "expected": 2
+      },
+      {
        "path": "/data/8/3/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/3/0",
+       "template": "{5}",
+       "expected": 2
+      },
+      {
        "path": "/data/10/3/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 10
       },
       {
+       "path": "/data/11/3/0",
+       "template": "{7}",
+       "expected": 2
+      },
+      {
        "path": "/data/12/3/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 20
       },
       {
+       "path": "/data/13/3/0",
+       "template": "{9}",
+       "expected": 2
+      },
+      {
        "path": "/data/14/3/0",
-       "template": "{0}_2;{1}_2;{2}_2;{3}_2;{4}_2",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "1_2;3_2;6_2;10_2;20_2"
       }
      ]
     },
     {
-     "id": "vc_levels_4",
-     "group": "催化解锁等级",
-     "label": "「星之碎片」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r4",
+     "group": "催化档位",
+     "label": "「星之碎片」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv3→0.25 / Lv6→0.25 / Lv9→0.25 / Lv12→0.25 / Lv15→0.25）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       3,
+      0.25,
       6,
+      0.25,
       9,
+      0.25,
       12,
-      15
+      0.25,
+      15,
+      0.25
      ],
      "suggested": [
       1,
+      0.25,
       1,
+      0.25,
       1,
+      0.25,
       1,
-      1
+      0.25,
+      1,
+      0.25
      ],
      "cells": [
       {
@@ -192,51 +265,86 @@
        "expected": 3
       },
       {
-       "path": "/data/6/4/0",
+       "path": "/data/5/4/0",
        "template": "{1}",
+       "expected": 0.25
+      },
+      {
+       "path": "/data/6/4/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/4/0",
+       "template": "{3}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/8/4/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 9
       },
       {
+       "path": "/data/9/4/0",
+       "template": "{5}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/10/4/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/4/0",
+       "template": "{7}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/12/4/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/4/0",
+       "template": "{9}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/14/4/0",
-       "template": "{0}_0.25;{1}_0.25;{2}_0.25;{3}_0.25;{4}_0.25",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "3_0.25;6_0.25;9_0.25;12_0.25;15_0.25"
       }
      ]
     },
     {
-     "id": "vc_levels_5",
-     "group": "催化解锁等级",
-     "label": "「冒险家的礼物」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r5",
+     "group": "催化档位",
+     "label": "「冒险家的礼物」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv3→0.03 / Lv6→0.03 / Lv9→0.03 / Lv12→0.03 / Lv20→0.03）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       3,
+      0.03,
       6,
+      0.03,
       9,
+      0.03,
       12,
-      20
+      0.03,
+      20,
+      0.03
      ],
      "suggested": [
       1,
+      0.03,
       1,
+      0.03,
       1,
+      0.03,
       1,
-      1
+      0.03,
+      1,
+      0.03
      ],
      "cells": [
       {
@@ -245,51 +353,86 @@
        "expected": 3
       },
       {
-       "path": "/data/6/5/0",
+       "path": "/data/5/5/0",
        "template": "{1}",
+       "expected": 0.03
+      },
+      {
+       "path": "/data/6/5/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/5/0",
+       "template": "{3}",
+       "expected": 0.03
+      },
+      {
        "path": "/data/8/5/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 9
       },
       {
+       "path": "/data/9/5/0",
+       "template": "{5}",
+       "expected": 0.03
+      },
+      {
        "path": "/data/10/5/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/5/0",
+       "template": "{7}",
+       "expected": 0.03
+      },
+      {
        "path": "/data/12/5/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 20
       },
       {
+       "path": "/data/13/5/0",
+       "template": "{9}",
+       "expected": 0.03
+      },
+      {
        "path": "/data/14/5/0",
-       "template": "{0}_0.03;{1}_0.03;{2}_0.03;{3}_0.03;{4}_0.03",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "3_0.03;6_0.03;9_0.03;12_0.03;20_0.03"
       }
      ]
     },
     {
-     "id": "vc_levels_6",
-     "group": "催化解锁等级",
-     "label": "「进化成长」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r6",
+     "group": "催化档位",
+     "label": "「进化成长」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv3→0.01 / Lv6→0.01 / Lv9→0.01 / Lv12→0.01 / Lv20→0.01）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       3,
+      0.01,
       6,
+      0.01,
       9,
+      0.01,
       12,
-      20
+      0.01,
+      20,
+      0.01
      ],
      "suggested": [
       1,
+      0.01,
       1,
+      0.01,
       1,
+      0.01,
       1,
-      1
+      0.01,
+      1,
+      0.01
      ],
      "cells": [
       {
@@ -298,51 +441,86 @@
        "expected": 3
       },
       {
-       "path": "/data/6/6/0",
+       "path": "/data/5/6/0",
        "template": "{1}",
+       "expected": 0.01
+      },
+      {
+       "path": "/data/6/6/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/6/0",
+       "template": "{3}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/8/6/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 9
       },
       {
+       "path": "/data/9/6/0",
+       "template": "{5}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/10/6/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/6/0",
+       "template": "{7}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/12/6/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 20
       },
       {
+       "path": "/data/13/6/0",
+       "template": "{9}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/14/6/0",
-       "template": "{0}_0.01;{1}_0.01;{2}_0.01;{3}_0.01;{4}_0.01",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "3_0.01;6_0.01;9_0.01;12_0.01;20_0.01"
       }
      ]
     },
     {
-     "id": "vc_levels_7",
-     "group": "催化解锁等级",
-     "label": "「弱点搜寻」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r7",
+     "group": "催化档位",
+     "label": "「弱点搜寻」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv2→2 / Lv5→2 / Lv8→2 / Lv12→2 / Lv15→2）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       2,
+      2,
       5,
+      2,
       8,
+      2,
       12,
-      15
+      2,
+      15,
+      2
      ],
      "suggested": [
       1,
+      2,
       1,
+      2,
       1,
+      2,
       1,
-      1
+      2,
+      1,
+      2
      ],
      "cells": [
       {
@@ -351,51 +529,86 @@
        "expected": 2
       },
       {
-       "path": "/data/6/7/0",
+       "path": "/data/5/7/0",
        "template": "{1}",
+       "expected": 2
+      },
+      {
+       "path": "/data/6/7/0",
+       "template": "{2}",
        "expected": 5
       },
       {
+       "path": "/data/7/7/0",
+       "template": "{3}",
+       "expected": 2
+      },
+      {
        "path": "/data/8/7/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 8
       },
       {
+       "path": "/data/9/7/0",
+       "template": "{5}",
+       "expected": 2
+      },
+      {
        "path": "/data/10/7/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/7/0",
+       "template": "{7}",
+       "expected": 2
+      },
+      {
        "path": "/data/12/7/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/7/0",
+       "template": "{9}",
+       "expected": 2
+      },
+      {
        "path": "/data/14/7/0",
-       "template": "{0}_2;{1}_2;{2}_2;{3}_2;{4}_2",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "2_2;5_2;8_2;12_2;15_2"
       }
      ]
     },
     {
-     "id": "vc_levels_8",
-     "group": "催化解锁等级",
-     "label": "「第六感」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r8",
+     "group": "催化档位",
+     "label": "「第六感」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv3→0.1 / Lv6→0.1 / Lv9→0.1 / Lv12→0.1 / Lv15→0.1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       3,
+      0.1,
       6,
+      0.1,
       9,
+      0.1,
       12,
-      15
+      0.1,
+      15,
+      0.1
      ],
      "suggested": [
       1,
+      0.1,
       1,
+      0.1,
       1,
+      0.1,
       1,
-      1
+      0.1,
+      1,
+      0.1
      ],
      "cells": [
       {
@@ -404,51 +617,86 @@
        "expected": 3
       },
       {
-       "path": "/data/6/8/0",
+       "path": "/data/5/8/0",
        "template": "{1}",
+       "expected": 0.1
+      },
+      {
+       "path": "/data/6/8/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/8/0",
+       "template": "{3}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/8/8/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 9
       },
       {
+       "path": "/data/9/8/0",
+       "template": "{5}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/10/8/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/8/0",
+       "template": "{7}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/12/8/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/8/0",
+       "template": "{9}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/14/8/0",
-       "template": "{0}_0.1;{1}_0.1;{2}_0.1;{3}_0.1;{4}_0.1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "3_0.1;6_0.1;9_0.1;12_0.1;15_0.1"
       }
      ]
     },
     {
-     "id": "vc_levels_9",
-     "group": "催化解锁等级",
-     "label": "「先发制人」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r9",
+     "group": "催化档位",
+     "label": "「先发制人」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv2→0.6 / Lv4→0.6 / Lv6→0.6 / Lv8→0.6 / Lv10→0.6）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       2,
+      0.6,
       4,
+      0.6,
       6,
+      0.6,
       8,
-      10
+      0.6,
+      10,
+      0.6
      ],
      "suggested": [
       1,
+      0.6,
       1,
+      0.6,
       1,
+      0.6,
       1,
-      1
+      0.6,
+      1,
+      0.6
      ],
      "cells": [
       {
@@ -457,51 +705,86 @@
        "expected": 2
       },
       {
-       "path": "/data/6/9/0",
+       "path": "/data/5/9/0",
        "template": "{1}",
+       "expected": 0.6
+      },
+      {
+       "path": "/data/6/9/0",
+       "template": "{2}",
        "expected": 4
       },
       {
+       "path": "/data/7/9/0",
+       "template": "{3}",
+       "expected": 0.6
+      },
+      {
        "path": "/data/8/9/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/9/0",
+       "template": "{5}",
+       "expected": 0.6
+      },
+      {
        "path": "/data/10/9/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 8
       },
       {
+       "path": "/data/11/9/0",
+       "template": "{7}",
+       "expected": 0.6
+      },
+      {
        "path": "/data/12/9/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 10
       },
       {
+       "path": "/data/13/9/0",
+       "template": "{9}",
+       "expected": 0.6
+      },
+      {
        "path": "/data/14/9/0",
-       "template": "{0}_0.6;{1}_0.6;{2}_0.6;{3}_0.6;{4}_0.6",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "2_0.6;4_0.6;6_0.6;8_0.6;10_0.6"
       }
      ]
     },
     {
-     "id": "vc_levels_10",
-     "group": "催化解锁等级",
-     "label": "「神圣的露水」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r10",
+     "group": "催化档位",
+     "label": "「神圣的露水」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→0.1 / Lv3→0.1 / Lv6→0.1 / Lv9→0.1 / Lv15→0.1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      0.1,
       3,
+      0.1,
       6,
+      0.1,
       9,
-      15
+      0.1,
+      15,
+      0.1
      ],
      "suggested": [
       1,
+      0.1,
       1,
+      0.1,
       1,
+      0.1,
       1,
-      1
+      0.1,
+      1,
+      0.1
      ],
      "cells": [
       {
@@ -510,45 +793,74 @@
        "expected": 1
       },
       {
-       "path": "/data/6/10/0",
+       "path": "/data/5/10/0",
        "template": "{1}",
+       "expected": 0.1
+      },
+      {
+       "path": "/data/6/10/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/10/0",
+       "template": "{3}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/8/10/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/10/0",
+       "template": "{5}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/10/10/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 9
       },
       {
+       "path": "/data/11/10/0",
+       "template": "{7}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/12/10/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/10/0",
+       "template": "{9}",
+       "expected": 0.1
+      },
+      {
        "path": "/data/14/10/0",
-       "template": "{0}_0.1;{1}_0.1;{2}_0.1;{3}_0.1;{4}_0.1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "1_0.1;3_0.1;6_0.1;9_0.1;15_0.1"
       }
      ]
     },
     {
-     "id": "vc_levels_11",
-     "group": "催化解锁等级",
-     "label": "「灵体伙伴」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r11",
+     "group": "催化档位",
+     "label": "「灵体伙伴」2 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv10→1 / Lv20→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       10,
-      20
+      1,
+      20,
+      1
      ],
      "suggested": [
       1,
-      1
+      1,
+      1,
+      15
      ],
      "cells": [
       {
@@ -557,31 +869,51 @@
        "expected": 10
       },
       {
-       "path": "/data/6/11/0",
+       "path": "/data/5/11/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/11/0",
+       "template": "{2}",
        "expected": 20
       },
       {
+       "path": "/data/7/11/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/11/0",
-       "template": "{0}_1;{1}_1",
+       "template": "{0}_{1};{2}_{3}",
        "expected": "10_1;20_1"
       }
      ]
     },
     {
-     "id": "vc_levels_12",
-     "group": "催化解锁等级",
-     "label": "「贵宾卡」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r12",
+     "group": "催化档位",
+     "label": "「贵宾卡」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→1 / Lv3→1 / Lv6→1 / Lv10→1 / Lv15→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      1,
       3,
+      1,
       6,
+      1,
       10,
-      15
+      1,
+      15,
+      1
      ],
      "suggested": [
+      1,
+      1,
+      1,
+      1,
+      1,
       1,
       1,
       1,
@@ -595,43 +927,72 @@
        "expected": 1
       },
       {
-       "path": "/data/6/12/0",
+       "path": "/data/5/12/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/12/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/12/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/8/12/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/12/0",
+       "template": "{5}",
+       "expected": 1
+      },
+      {
        "path": "/data/10/12/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 10
       },
       {
+       "path": "/data/11/12/0",
+       "template": "{7}",
+       "expected": 1
+      },
+      {
        "path": "/data/12/12/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/12/0",
+       "template": "{9}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/12/0",
-       "template": "{0}_1;{1}_1;{2}_1;{3}_1;{4}_1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "1_1;3_1;6_1;10_1;15_1"
       }
      ]
     },
     {
-     "id": "vc_levels_13",
-     "group": "催化解锁等级",
-     "label": "「最佳顾客」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r13",
+     "group": "催化档位",
+     "label": "「最佳顾客」2 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv5→1 / Lv10→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       5,
-      10
+      1,
+      10,
+      1
      ],
      "suggested": [
+      1,
+      1,
       1,
       1
      ],
@@ -642,36 +1003,56 @@
        "expected": 5
       },
       {
-       "path": "/data/6/13/0",
+       "path": "/data/5/13/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/13/0",
+       "template": "{2}",
        "expected": 10
       },
       {
+       "path": "/data/7/13/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/13/0",
-       "template": "{0}_1;{1}_1",
+       "template": "{0}_{1};{2}_{3}",
        "expected": "5_1;10_1"
       }
      ]
     },
     {
-     "id": "vc_levels_14",
-     "group": "催化解锁等级",
-     "label": "「锁匠」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r14",
+     "group": "催化档位",
+     "label": "「锁匠」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→2 / Lv3→2 / Lv6→2 / Lv9→2 / Lv15→2）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      2,
       3,
+      2,
       6,
+      2,
       9,
-      15
+      2,
+      15,
+      2
      ],
      "suggested": [
       1,
+      2,
       1,
+      2,
       1,
+      2,
       1,
-      1
+      2,
+      1,
+      2
      ],
      "cells": [
       {
@@ -680,42 +1061,69 @@
        "expected": 1
       },
       {
-       "path": "/data/6/14/0",
+       "path": "/data/5/14/0",
        "template": "{1}",
+       "expected": 2
+      },
+      {
+       "path": "/data/6/14/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/14/0",
+       "template": "{3}",
+       "expected": 2
+      },
+      {
        "path": "/data/8/14/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/14/0",
+       "template": "{5}",
+       "expected": 2
+      },
+      {
        "path": "/data/10/14/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 9
       },
       {
+       "path": "/data/11/14/0",
+       "template": "{7}",
+       "expected": 2
+      },
+      {
        "path": "/data/12/14/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/14/0",
+       "template": "{9}",
+       "expected": 2
+      },
+      {
        "path": "/data/14/14/0",
-       "template": "{0}_2;{1}_2;{2}_2;{3}_2;{4}_2",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "1_2;3_2;6_2;9_2;15_2"
       }
      ]
     },
     {
-     "id": "vc_levels_15",
-     "group": "催化解锁等级",
-     "label": "「伊基的力量」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r15",
+     "group": "催化档位",
+     "label": "「伊基的力量」1 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv30→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
-      30
+      30,
+      1
      ],
      "suggested": [
+      1,
       1
      ],
      "cells": [
@@ -725,31 +1133,46 @@
        "expected": 30
       },
       {
+       "path": "/data/5/15/0",
+       "template": "{1}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/15/0",
-       "template": "{0}_1",
+       "template": "{0}_{1}",
        "expected": "30_1"
       }
      ]
     },
     {
-     "id": "vc_levels_16",
-     "group": "催化解锁等级",
-     "label": "「星座的象征」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r16",
+     "group": "催化档位",
+     "label": "「星座的象征」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv4→0.2 / Lv6→0.2 / Lv8→0.2 / Lv10→0.2 / Lv12→0.2）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       4,
+      0.2,
       6,
+      0.2,
       8,
+      0.2,
       10,
-      12
+      0.2,
+      12,
+      0.2
      ],
      "suggested": [
       1,
+      0.2,
       1,
+      0.2,
       1,
+      0.2,
       1,
-      1
+      0.2,
+      1,
+      0.2
      ],
      "cells": [
       {
@@ -758,42 +1181,69 @@
        "expected": 4
       },
       {
-       "path": "/data/6/16/0",
+       "path": "/data/5/16/0",
        "template": "{1}",
+       "expected": 0.2
+      },
+      {
+       "path": "/data/6/16/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/16/0",
+       "template": "{3}",
+       "expected": 0.2
+      },
+      {
        "path": "/data/8/16/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 8
       },
       {
+       "path": "/data/9/16/0",
+       "template": "{5}",
+       "expected": 0.2
+      },
+      {
        "path": "/data/10/16/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 10
       },
       {
+       "path": "/data/11/16/0",
+       "template": "{7}",
+       "expected": 0.2
+      },
+      {
        "path": "/data/12/16/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 12
       },
       {
+       "path": "/data/13/16/0",
+       "template": "{9}",
+       "expected": 0.2
+      },
+      {
        "path": "/data/14/16/0",
-       "template": "{0}_0.2;{1}_0.2;{2}_0.2;{3}_0.2;{4}_0.2",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "4_0.2;6_0.2;8_0.2;10_0.2;12_0.2"
       }
      ]
     },
     {
-     "id": "vc_levels_17",
-     "group": "催化解锁等级",
-     "label": "「芭比Q的优雅」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r17",
+     "group": "催化档位",
+     "label": "「芭比Q的优雅」1 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv30→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
-      30
+      30,
+      1
      ],
      "suggested": [
+      1,
       1
      ],
      "cells": [
@@ -803,22 +1253,29 @@
        "expected": 30
       },
       {
+       "path": "/data/5/17/0",
+       "template": "{1}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/17/0",
-       "template": "{0}_1",
+       "template": "{0}_{1}",
        "expected": "30_1"
       }
      ]
     },
     {
-     "id": "vc_levels_18",
-     "group": "催化解锁等级",
-     "label": "「联结升温」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r18",
+     "group": "催化档位",
+     "label": "「联结升温」1 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv10→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
-      10
+      10,
+      1
      ],
      "suggested": [
+      1,
       1
      ],
      "cells": [
@@ -828,29 +1285,42 @@
        "expected": 10
       },
       {
+       "path": "/data/5/18/0",
+       "template": "{1}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/18/0",
-       "template": "{0}_1",
+       "template": "{0}_{1}",
        "expected": "10_1"
       }
      ]
     },
     {
-     "id": "vc_levels_19",
-     "group": "催化解锁等级",
-     "label": "「魔法共生」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r19",
+     "group": "催化档位",
+     "label": "「魔法共生」4 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→0.25 / Lv3→0.25 / Lv6→0.25 / Lv10→0.25）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      0.25,
       3,
+      0.25,
       6,
-      10
+      0.25,
+      10,
+      0.25
      ],
      "suggested": [
       1,
+      0.25,
       1,
+      0.25,
       1,
-      1
+      0.25,
+      1,
+      0.25
      ],
      "cells": [
       {
@@ -859,41 +1329,71 @@
        "expected": 1
       },
       {
-       "path": "/data/6/19/0",
+       "path": "/data/5/19/0",
        "template": "{1}",
+       "expected": 0.25
+      },
+      {
+       "path": "/data/6/19/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/19/0",
+       "template": "{3}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/8/19/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/19/0",
+       "template": "{5}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/10/19/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 10
       },
       {
+       "path": "/data/11/19/0",
+       "template": "{7}",
+       "expected": 0.25
+      },
+      {
        "path": "/data/14/19/0",
-       "template": "{0}_0.25;{1}_0.25;{2}_0.25;{3}_0.25",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7}",
        "expected": "1_0.25;3_0.25;6_0.25;10_0.25"
       }
      ]
     },
     {
-     "id": "vc_levels_20",
-     "group": "催化解锁等级",
-     "label": "「规模核心」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r20",
+     "group": "催化档位",
+     "label": "「规模核心」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv1→1 / Lv3→1 / Lv6→1 / Lv10→1 / Lv20→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       1,
+      1,
       3,
+      1,
       6,
+      1,
       10,
-      20
+      1,
+      20,
+      1
      ],
      "suggested": [
+      1,
+      1,
+      1,
+      1,
+      1,
       1,
       1,
       1,
@@ -907,46 +1407,81 @@
        "expected": 1
       },
       {
-       "path": "/data/6/20/0",
+       "path": "/data/5/20/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/20/0",
+       "template": "{2}",
        "expected": 3
       },
       {
+       "path": "/data/7/20/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/8/20/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 6
       },
       {
+       "path": "/data/9/20/0",
+       "template": "{5}",
+       "expected": 1
+      },
+      {
        "path": "/data/10/20/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 10
       },
       {
+       "path": "/data/11/20/0",
+       "template": "{7}",
+       "expected": 1
+      },
+      {
        "path": "/data/12/20/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 20
       },
       {
+       "path": "/data/13/20/0",
+       "template": "{9}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/20/0",
-       "template": "{0}_1;{1}_1;{2}_1;{3}_1;{4}_1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "1_1;3_1;6_1;10_1;20_1"
       }
      ]
     },
     {
-     "id": "vc_levels_21",
-     "group": "催化解锁等级",
-     "label": "「超越无限」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r21",
+     "group": "催化档位",
+     "label": "「超越无限」5 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv3→1 / Lv6→1 / Lv9→1 / Lv12→1 / Lv15→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       3,
+      1,
       6,
+      1,
       9,
+      1,
       12,
-      15
+      1,
+      15,
+      1
      ],
      "suggested": [
+      1,
+      1,
+      1,
+      1,
+      1,
       1,
       1,
       1,
@@ -960,47 +1495,78 @@
        "expected": 3
       },
       {
-       "path": "/data/6/21/0",
+       "path": "/data/5/21/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/21/0",
+       "template": "{2}",
        "expected": 6
       },
       {
+       "path": "/data/7/21/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/8/21/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 9
       },
       {
+       "path": "/data/9/21/0",
+       "template": "{5}",
+       "expected": 1
+      },
+      {
        "path": "/data/10/21/0",
-       "template": "{3}",
+       "template": "{6}",
        "expected": 12
       },
       {
+       "path": "/data/11/21/0",
+       "template": "{7}",
+       "expected": 1
+      },
+      {
        "path": "/data/12/21/0",
-       "template": "{4}",
+       "template": "{8}",
        "expected": 15
       },
       {
+       "path": "/data/13/21/0",
+       "template": "{9}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/21/0",
-       "template": "{0}_1;{1}_1;{2}_1;{3}_1;{4}_1",
+       "template": "{0}_{1};{2}_{3};{4}_{5};{6}_{7};{8}_{9}",
        "expected": "3_1;6_1;9_1;12_1;15_1"
       }
      ]
     },
     {
-     "id": "vc_levels_22",
-     "group": "催化解锁等级",
-     "label": "「指数级速度」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r22",
+     "group": "催化档位",
+     "label": "「指数级速度」3 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv5→0.01 / Lv10→0.01 / Lv20→0.01）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       5,
+      0.01,
       10,
-      20
+      0.01,
+      20,
+      0.01
      ],
      "suggested": [
       1,
+      0.01,
       1,
-      1
+      0.01,
+      1,
+      0.01
      ],
      "cells": [
       {
@@ -1009,33 +1575,52 @@
        "expected": 5
       },
       {
-       "path": "/data/6/22/0",
+       "path": "/data/5/22/0",
        "template": "{1}",
+       "expected": 0.01
+      },
+      {
+       "path": "/data/6/22/0",
+       "template": "{2}",
        "expected": 10
       },
       {
+       "path": "/data/7/22/0",
+       "template": "{3}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/8/22/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 20
       },
       {
+       "path": "/data/9/22/0",
+       "template": "{5}",
+       "expected": 0.01
+      },
+      {
        "path": "/data/14/22/0",
-       "template": "{0}_0.01;{1}_0.01;{2}_0.01",
+       "template": "{0}_{1};{2}_{3};{4}_{5}",
        "expected": "5_0.01;10_0.01;20_0.01"
       }
      ]
     },
     {
-     "id": "vc_levels_23",
-     "group": "催化解锁等级",
-     "label": "「星铸」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r23",
+     "group": "催化档位",
+     "label": "「星铸」2 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv10→1 / Lv20→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       10,
-      20
+      1,
+      20,
+      1
      ],
      "suggested": [
+      1,
+      1,
       1,
       1
      ],
@@ -1046,29 +1631,45 @@
        "expected": 10
       },
       {
-       "path": "/data/6/23/0",
+       "path": "/data/5/23/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/23/0",
+       "template": "{2}",
        "expected": 20
       },
       {
+       "path": "/data/7/23/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/23/0",
-       "template": "{0}_1;{1}_1",
+       "template": "{0}_{1};{2}_{3}",
        "expected": "10_1;20_1"
       }
      ]
     },
     {
-     "id": "vc_levels_24",
-     "group": "催化解锁等级",
-     "label": "「仙女座的记忆」全部档位解锁等级",
-     "desc": "该催化每一档所需的角色等级。原 Mod「低价紫月催化」把所有档位统一改成 1；按顺序以分号分隔，可自行调节每一档。",
-     "type": "levels",
+     "id": "vc_r24",
+     "group": "催化档位",
+     "label": "「仙女座的记忆」3 档解锁等级与效果",
+     "desc": "每档的解锁等级与该档效果数值（原版 Lv5→1 / Lv10→1 / Lv15→1）。等级列与 Progression token 会同步写入，保证「解锁等级」和「效果数值」两处一致。原 Mod「低价紫月催化」把全部等级压到 1；「出门回声」把灵体伙伴最高档的数量改成 15 / 31。",
+     "type": "tiers",
      "original": [
       5,
+      1,
       10,
-      15
+      1,
+      15,
+      1
      ],
      "suggested": [
+      1,
+      1,
+      1,
       1,
       1,
       1
@@ -1080,18 +1681,33 @@
        "expected": 5
       },
       {
-       "path": "/data/6/24/0",
+       "path": "/data/5/24/0",
        "template": "{1}",
+       "expected": 1
+      },
+      {
+       "path": "/data/6/24/0",
+       "template": "{2}",
        "expected": 10
       },
       {
+       "path": "/data/7/24/0",
+       "template": "{3}",
+       "expected": 1
+      },
+      {
        "path": "/data/8/24/0",
-       "template": "{2}",
+       "template": "{4}",
        "expected": 15
       },
       {
+       "path": "/data/9/24/0",
+       "template": "{5}",
+       "expected": 1
+      },
+      {
        "path": "/data/14/24/0",
-       "template": "{0}_1;{1}_1;{2}_1",
+       "template": "{0}_{1};{2}_{3};{4}_{5}",
        "expected": "5_1;10_1;15_1"
       }
      ]
@@ -1102,13 +1718,13 @@
    "id": "botanist",
    "name": "赐福与诅咒房（植物商人）",
    "file": "array_botanist.json",
-   "note": "「遗物槽」是按等级线性叠加；重掷次数改成 1000 后 UI 仍按次数显示，属于无限刷。",
+   "note": "重掷次数改成 1000 后 UI 仍按次数显示，属于无限刷；「八光环」实为遗物槽位 +1。",
    "items": [
     {
      "id": "botanist_relicSlot",
      "group": "植物商人升级项",
-     "label": "「更多力量！」每级数值",
-     "desc": "每购买一级增加的遗物槽位数量。原 Mod「八光环」由 1 改为 2。",
+     "label": "「更多力量！」遗物槽位每级增量",
+     "desc": "购买每一级该升级项时叠加的数值（stats value 列）。原版 1。「八光环」= 遗物槽 1→2；「赐福无限刷新」= 赐福重掷 1→1000；「诅咒房无限刷新」= 诅咒望远镜重掷 1→1000。",
      "type": "int",
      "original": 1,
      "suggested": 2,
@@ -1123,8 +1739,8 @@
     {
      "id": "botanist_perkReroll",
      "group": "植物商人升级项",
-     "label": "「刷新」每级数值",
-     "desc": "赐福（perk）菜单每级增加的重掷次数。原 Mod「赐福无限刷新」由 1 改为 1000，等于无限。",
+     "label": "「刷新」赐福菜单每级重掷次数",
+     "desc": "购买每一级该升级项时叠加的数值（stats value 列）。原版 1。「八光环」= 遗物槽 1→2；「赐福无限刷新」= 赐福重掷 1→1000；「诅咒房无限刷新」= 诅咒望远镜重掷 1→1000。",
      "type": "int",
      "original": 1,
      "suggested": 1000,
@@ -1139,8 +1755,8 @@
     {
      "id": "botanist_telescopeReroll",
      "group": "植物商人升级项",
-     "label": "「专业占星师！」每级数值",
-     "desc": "诅咒望远镜每级增加的重掷次数。原 Mod「诅咒房无限刷新」由 1 改为 1000，等于无限。",
+     "label": "「专业占星师！」诅咒望远镜每级重掷次数",
+     "desc": "购买每一级该升级项时叠加的数值（stats value 列）。原版 1。「八光环」= 遗物槽 1→2；「赐福无限刷新」= 赐福重掷 1→1000；「诅咒房无限刷新」= 诅咒望远镜重掷 1→1000。",
      "type": "int",
      "original": 1,
      "suggested": 1000,
@@ -1158,7 +1774,7 @@
    "id": "hithandler",
    "name": "命中与伤害增强",
    "file": "array_hithandler.json",
-   "note": "只改目标行的标签/数值，不会像整表覆盖那样把命中表回退到旧版本。",
+   "note": "只改目标行（按 Handler ID 定位）的标签/数值；原整表补丁会把命中表整体回退到旧版，已弃用。",
    "items": [
     {
      "id": "hit_tag_gimmick_spiritSword",
@@ -1180,7 +1796,7 @@
      "id": "hit_tag_obj_gimmick_swordsWhirlwind_hitFX",
      "group": "灵剑增强",
      "label": "灵剑圈 · 算作法术命中",
-     "desc": "把灵剑圈（剑刃旋风）的命中标签加上 spell。带上这一项就是原 Mod 的「含灵剑圈」版本。",
+     "desc": "把灵剑圈（剑刃旋风）的命中标签加上 spell。勾上这一项就是原 Mod 的「含灵剑圈」版本。",
      "type": "text",
      "original": "",
      "suggested": "spell",
@@ -1196,7 +1812,7 @@
      "id": "hit_poison_7",
      "group": "毒液增强",
      "label": "毒液 · 最小伤害",
-     "desc": "中毒效果每层跳伤的结算区间。原 Mod「8 倍毒液伤害」把 4/4 改成 32/32。",
+     "desc": "中毒效果每层跳伤的结算区间。原版 4；原 Mod「8 倍毒液伤害」把 4/4 改成 32/32。",
      "type": "int",
      "original": 4,
      "suggested": 32,
@@ -1212,7 +1828,7 @@
      "id": "hit_poison_8",
      "group": "毒液增强",
      "label": "毒液 · 最大伤害",
-     "desc": "中毒效果每层跳伤的结算区间。原 Mod「8 倍毒液伤害」把 4/4 改成 32/32。",
+     "desc": "中毒效果每层跳伤的结算区间。原版 4；原 Mod「8 倍毒液伤害」把 4/4 改成 32/32。",
      "type": "int",
      "original": 4,
      "suggested": 32,
@@ -1236,7 +1852,7 @@
      "id": "room_2_4",
      "group": "房间权重与冷却",
      "label": "「亚力王国」· 拾取后冷却",
-     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原值 99 → 1_2）。",
+     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原版 99 → 1_2）。",
      "type": "text",
      "original": 99,
      "suggested": "1_2",
@@ -1252,7 +1868,7 @@
      "id": "room_2_6",
      "group": "房间权重与冷却",
      "label": "「亚力王国」· 世界冷却",
-     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原值 2 → 0）。",
+     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原版 2 → 0）。",
      "type": "int",
      "original": 2,
      "suggested": 0,
@@ -1268,7 +1884,7 @@
      "id": "room_2_11",
      "group": "房间权重与冷却",
      "label": "「亚力王国」· 每世界上限",
-     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原值 1 → 4）。",
+     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原版 1 → 4）。",
      "type": "int",
      "original": 1,
      "suggested": 4,
@@ -1284,7 +1900,7 @@
      "id": "room_2_12",
      "group": "房间权重与冷却",
      "label": "「亚力王国」· 可出现的房间",
-     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原值 4;8 → 1;2;3;4;5;6;7;8;9）。",
+     "desc": "原 Mod「资源精简」对 亚力王国 的这项调整（原版 4;8 → 1;2;3;4;5;6;7;8;9）。",
      "type": "text",
      "original": "4;8",
      "suggested": "1;2;3;4;5;6;7;8;9",
@@ -1300,7 +1916,7 @@
      "id": "room_4_7",
      "group": "房间权重与冷却",
      "label": "「虚空」· 解锁条件",
-     "desc": "原 Mod「资源精简」对 虚空 的这项调整（原值 beatW1Boss_2&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss&!spawnedMorphingRoom → beatW1Boss_1&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss）。",
+     "desc": "原 Mod「资源精简」对 虚空 的这项调整（原版 beatW1Boss_2&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss&!spawnedMorphingRoom → beatW1Boss_1&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss）。",
      "type": "text",
      "original": "beatW1Boss_2&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss&!spawnedMorphingRoom",
      "suggested": "beatW1Boss_1&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss",
@@ -1316,7 +1932,7 @@
      "id": "room_8_2",
      "group": "房间权重与冷却",
      "label": "「初始房间」· 默认权重",
-     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原值 999999 → 1）。",
+     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原版 999999 → 1）。",
      "type": "int",
      "original": 999999,
      "suggested": 1,
@@ -1332,7 +1948,7 @@
      "id": "room_8_11",
      "group": "房间权重与冷却",
      "label": "「初始房间」· 每世界上限",
-     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原值 2 → 1）。",
+     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原版 2 → 1）。",
      "type": "int",
      "original": 2,
      "suggested": 1,
@@ -1348,7 +1964,7 @@
      "id": "room_8_12",
      "group": "房间权重与冷却",
      "label": "「初始房间」· 可出现的房间",
-     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原值 0;12 → 12）。",
+     "desc": "原 Mod「资源精简」对 初始房间 的这项调整（原版 0;12 → 12）。",
      "type": "int",
      "original": "0;12",
      "suggested": 12,
@@ -1364,7 +1980,7 @@
      "id": "room_9_13",
      "group": "房间权重与冷却",
      "label": "「探索房间」· 奖励",
-     "desc": "原 Mod「资源精简」对 探索房间 的这项调整（原值 aura_0.4_3;crystal_1_0;gambit_0.5_3;imprint_0.5_3 → aura_0.4_3;crystal_1_0;gambit_0.5_3）。",
+     "desc": "原 Mod「资源精简」对 探索房间 的这项调整（原版 aura_0.4_3;crystal_1_0;gambit_0.5_3;imprint_0.5_3 → aura_0.4_3;crystal_1_0;gambit_0.5_3）。",
      "type": "text",
      "original": "aura_0.4_3;crystal_1_0;gambit_0.5_3;imprint_0.5_3",
      "suggested": "aura_0.4_3;crystal_1_0;gambit_0.5_3",
@@ -1380,7 +1996,7 @@
      "id": "room_15_2",
      "group": "房间权重与冷却",
      "label": "「鲸鱼座洞穴」· 默认权重",
-     "desc": "原 Mod「资源精简」对 鲸鱼座洞穴 的这项调整（原值 1 → 0）。",
+     "desc": "原 Mod「资源精简」对 鲸鱼座洞穴 的这项调整（原版 1 → 0）。",
      "type": "int",
      "original": 1,
      "suggested": 0,
@@ -1396,7 +2012,7 @@
      "id": "room_16_2",
      "group": "房间权重与冷却",
      "label": "「孔雀座废墟」· 默认权重",
-     "desc": "原 Mod「资源精简」对 孔雀座废墟 的这项调整（原值 1 → 0）。",
+     "desc": "原 Mod「资源精简」对 孔雀座废墟 的这项调整（原版 1 → 0）。",
      "type": "int",
      "original": 1,
      "suggested": 0,
@@ -1412,7 +2028,7 @@
      "id": "room_28_2",
      "group": "房间权重与冷却",
      "label": "「被诅咒的望远镜」· 默认权重",
-     "desc": "原 Mod「资源精简」对 被诅咒的望远镜 的这项调整（原值 1 → 0）。",
+     "desc": "原 Mod「资源精简」对 被诅咒的望远镜 的这项调整（原版 1 → 0）。",
      "type": "int",
      "original": 1,
      "suggested": 0,
@@ -1428,7 +2044,7 @@
      "id": "room_19_6",
      "group": "房间权重与冷却",
      "label": "「回声岛」· 世界冷却",
-     "desc": "原 Mod「资源精简」对 回声岛 的这项调整（原值 2 → 0）。",
+     "desc": "原 Mod「资源精简」对 回声岛 的这项调整（原版 2 → 0）。",
      "type": "int",
      "original": 2,
      "suggested": 0,
@@ -1444,7 +2060,7 @@
      "id": "room_27_7",
      "group": "房间权重与冷却",
      "label": "「无情的虚空」· 解锁条件",
-     "desc": "原 Mod「资源精简」对 无情的虚空 的这项调整（原值 unlockedEliteMiniboss&!spawnedMorphingRoom → unlockedEliteMiniboss）。",
+     "desc": "原 Mod「资源精简」对 无情的虚空 的这项调整（原版 unlockedEliteMiniboss&!spawnedMorphingRoom → unlockedEliteMiniboss）。",
      "type": "text",
      "original": "unlockedEliteMiniboss&!spawnedMorphingRoom",
      "suggested": "unlockedEliteMiniboss",
@@ -1462,7 +2078,7 @@
    "id": "spellbook",
    "name": "一费火焰雨",
    "file": "dictionary_spellbook.json",
-   "note": "只改火焰雨（spell_57）的法力消耗字段，不动其他法术。",
+   "note": "只改火焰雨（spell_57）字符串的第 3 段法力消耗，不动其他法术。",
    "items": [
     {
      "id": "spell_57_mana",
@@ -1492,7 +2108,7 @@
      "id": "wave_combo_1",
      "group": "波次组合",
      "label": "第 1 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "BAB",
      "suggested": "BABEFXYZBA",
@@ -1524,7 +2140,7 @@
      "id": "wave_combo_2",
      "group": "波次组合",
      "label": "第 2 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "BBA",
      "suggested": "BBAXYAZBFE",
@@ -1556,7 +2172,7 @@
      "id": "wave_combo_3",
      "group": "波次组合",
      "label": "第 3 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "ABB",
      "suggested": "ABBXYZACE",
@@ -1588,7 +2204,7 @@
      "id": "wave_combo_4",
      "group": "波次组合",
      "label": "第 4 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CAA",
      "suggested": "CAAXYZBAD",
@@ -1620,7 +2236,7 @@
      "id": "wave_combo_5",
      "group": "波次组合",
      "label": "第 5 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "ACA",
      "suggested": "ACAXYZCDE",
@@ -1652,7 +2268,7 @@
      "id": "wave_combo_6",
      "group": "波次组合",
      "label": "第 6 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "AAC",
      "suggested": "AACXYZEFD",
@@ -1684,7 +2300,7 @@
      "id": "wave_combo_7",
      "group": "波次组合",
      "label": "第 7 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "BBC",
      "suggested": "BBCACBFE",
@@ -1716,7 +2332,7 @@
      "id": "wave_combo_8",
      "group": "波次组合",
      "label": "第 8 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CBB",
      "suggested": "CBBDAEDF",
@@ -1748,7 +2364,7 @@
      "id": "wave_combo_9",
      "group": "波次组合",
      "label": "第 9 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "BCB",
      "suggested": "BCBEABDD",
@@ -1780,7 +2396,7 @@
      "id": "wave_combo_10",
      "group": "波次组合",
      "label": "第 10 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CCA",
      "suggested": "CCADBEAF",
@@ -1812,7 +2428,7 @@
      "id": "wave_combo_11",
      "group": "波次组合",
      "label": "第 11 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CAC",
      "suggested": "CACFABC",
@@ -1844,7 +2460,7 @@
      "id": "wave_combo_12",
      "group": "波次组合",
      "label": "第 12 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "ACC",
      "suggested": "ACCDBEF",
@@ -1876,7 +2492,7 @@
      "id": "wave_combo_13",
      "group": "波次组合",
      "label": "第 13 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CCD",
      "suggested": "CCDBFFE",
@@ -1908,7 +2524,7 @@
      "id": "wave_combo_14",
      "group": "波次组合",
      "label": "第 14 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DCC",
      "suggested": "DCCBBEF",
@@ -1940,7 +2556,7 @@
      "id": "wave_combo_15",
      "group": "波次组合",
      "label": "第 15 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CDC",
      "suggested": "CDCDEB",
@@ -1972,7 +2588,7 @@
      "id": "wave_combo_16",
      "group": "波次组合",
      "label": "第 16 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DDB",
      "suggested": "DDBCED",
@@ -2004,7 +2620,7 @@
      "id": "wave_combo_17",
      "group": "波次组合",
      "label": "第 17 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DBD",
      "suggested": "DBDCEF",
@@ -2036,7 +2652,7 @@
      "id": "wave_combo_18",
      "group": "波次组合",
      "label": "第 18 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "BDD",
      "suggested": "BDDCCE",
@@ -2068,7 +2684,7 @@
      "id": "wave_combo_19",
      "group": "波次组合",
      "label": "第 19 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DCE",
      "suggested": "DCECC",
@@ -2100,7 +2716,7 @@
      "id": "wave_combo_20",
      "group": "波次组合",
      "label": "第 20 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DEC",
      "suggested": "DECDC",
@@ -2132,7 +2748,7 @@
      "id": "wave_combo_21",
      "group": "波次组合",
      "label": "第 21 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "EDC",
      "suggested": "EDCFC",
@@ -2164,7 +2780,7 @@
      "id": "wave_combo_22",
      "group": "波次组合",
      "label": "第 22 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CD",
      "suggested": "CDFCE",
@@ -2196,7 +2812,7 @@
      "id": "wave_combo_23",
      "group": "波次组合",
      "label": "第 23 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DC",
      "suggested": "DCDE",
@@ -2228,7 +2844,7 @@
      "id": "wave_combo_24",
      "group": "波次组合",
      "label": "第 24 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "CC",
      "suggested": "CCDD",
@@ -2260,7 +2876,7 @@
      "id": "wave_combo_25",
      "group": "波次组合",
      "label": "第 25 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "FD",
      "suggested": "FDCE",
@@ -2292,7 +2908,7 @@
      "id": "wave_combo_26",
      "group": "波次组合",
      "label": "第 26 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "ED",
      "suggested": "EDFC",
@@ -2324,7 +2940,7 @@
      "id": "wave_combo_27",
      "group": "波次组合",
      "label": "第 27 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DF",
      "suggested": "DEF",
@@ -2356,7 +2972,7 @@
      "id": "wave_combo_28",
      "group": "波次组合",
      "label": "第 28 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "DE",
      "suggested": "DCE",
@@ -2388,7 +3004,7 @@
      "id": "wave_combo_29",
      "group": "波次组合",
      "label": "第 29 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "EF",
      "suggested": "CEF",
@@ -2420,7 +3036,7 @@
      "id": "wave_combo_30",
      "group": "波次组合",
      "label": "第 30 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "FE",
      "suggested": "DFE",
@@ -2452,7 +3068,7 @@
      "id": "wave_combo_31",
      "group": "波次组合",
      "label": "第 31 行 · 波次字母序列",
-     "desc": "该行的波次组合（每个字母代表一种敌人波次）。原 Mod 重新编排以偏向钥匙产出。",
+     "desc": "该行的波次组合（每个字母代表一种敌人波次，XYZ 为精英波）。原 Mod 重新编排以偏向钥匙产出。",
      "type": "text",
      "original": "XYZ",
      "suggested": "XYZABCDEFXYZ",
@@ -6502,17 +7118,22 @@
    "id": "modificatorsbook",
    "name": "诅咒附魔变成附加毒液",
    "file": "array_modificatorsbook.json",
-   "note": "配合毒液流派使用；原 Mod 只改这两条诅咒附魔。",
+   "note": "配合毒液流派使用；原 Mod 只改这两条诅咒附魔（触发时机 + 效果 + 层数）。",
    "items": [
     {
-     "id": "modbook_effect_231",
+     "id": "modbook_231",
      "group": "诅咒附魔",
-     "label": "诅咒附魔 · 命中时（原为伤害 -30%）",
-     "desc": "把这条诅咒附魔的触发效果改成「附加毒液」，并设置附加层数。",
+     "label": "诅咒附魔 · 发射时附加毒液（原为命中时）",
+     "desc": "把这条诅咒附魔改成「发射时 附加毒液」，并设置附加层数。原版效果：modEffect_bonusDamage（-30%）；原 Mod 同时把触发时机从「命中时」改成「发射时」。",
      "type": "int",
      "original": "-30%",
-     "suggested": 10,
+     "suggested": 1,
      "cells": [
+      {
+       "path": "/data/0/231/0",
+       "template": "modTrigger_onLaunch",
+       "expected": "modTrigger_onHit"
+      },
       {
        "path": "/data/2/231/0",
        "template": "modEffect_addEffect_poison",
@@ -6526,14 +7147,19 @@
      ]
     },
     {
-     "id": "modbook_effect_232",
+     "id": "modbook_232",
      "group": "诅咒附魔",
-     "label": "诅咒附魔 · 发射时（原为耗蓝 1）",
-     "desc": "把这条诅咒附魔的触发效果改成「附加毒液」，并设置附加层数。",
+     "label": "诅咒附魔 · 命中时附加毒液（原为发射时）",
+     "desc": "把这条诅咒附魔改成「命中时 附加毒液」，并设置附加层数。原版效果：modEffect_manaLose（1）；原 Mod 同时把触发时机从「发射时」改成「命中时」。",
      "type": "int",
      "original": 1,
-     "suggested": 1,
+     "suggested": 10,
      "cells": [
+      {
+       "path": "/data/0/232/0",
+       "template": "modTrigger_onHit",
+       "expected": "modTrigger_onLaunch"
+      },
       {
        "path": "/data/2/232/0",
        "template": "modEffect_addEffect_poison",

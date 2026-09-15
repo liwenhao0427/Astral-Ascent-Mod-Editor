@@ -33,7 +33,7 @@
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-      <div class="nav-note">v0.3.0</div>
+      <div class="nav-note">v0.4.0</div>
     </nav>
 
     <main class="content">
@@ -45,7 +45,7 @@
         <div class="toolbar">
           <input id="itemSearch" class="search-input" spellcheck="false"
                  placeholder="搜索单项：法术名 / 房间名 / 催化名 / 数值用途…" />
-          <span class="dim" id="itemHint">每个单项都能单独改数值、单独决定是否启用</span>
+          <span class="dim" id="itemHint">每个单项都能单独改数值、单独决定是否启用；档位项可逐档编辑等级与效果</span>
         </div>
         <div id="itemsContainer"></div>
       </section>
@@ -86,10 +86,11 @@
           <p class="hint">
             本工具直接修改游戏根目录下的 Construct 数据文件（c2array / c2dictionary），
             改动会在下次启动游戏时生效；写入前自动备份，可一键还原。<br />
-            「功能模组」按作者分享的整份改动收纳；「单项修改」把每份 Mod 的改动
-            拆成可单独编辑、单独启用的条目，来源与作用在条目上都有说明。<br />
-            功能模组来自社区分享的改动，已提取为精准补丁：应用前会比对期望原值，
-            与当前版本不一致时会提示但不阻止（可能只是游戏更新了）。
+            「功能模组」按作者分享的整份改动收纳，已按语义键（Handler ID / ROOM ID /
+            催化名 / 法术 key）提取成精准补丁，不再整表覆盖，因此不会把数据回退到旧版本；
+            「单项修改」把每份 Mod 的改动拆成可单独编辑、单独启用的条目，来源与作用在条目上都有说明。<br />
+            功能模组来自社区分享的改动，应用前会比对期望原值，与当前版本不一致时会提示但不阻止
+            （可能只是游戏更新了）；未勾选的功能会把对应数据还原成原版。
           </p>
           <p class="hint" id="aboutText"></p>
         </div>

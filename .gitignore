@@ -39,3 +39,8 @@
 /mods/loader.ini
 /src/AstralAscentModEditor/src-tauri/gen/
 
+# Python 缓存与生成的补丁索引
+__pycache__/
+/src/AstralAscentModEditor/ui/presets/_summary.json
+
+

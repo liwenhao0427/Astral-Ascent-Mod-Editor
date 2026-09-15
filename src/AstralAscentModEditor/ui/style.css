@@ -245,6 +245,11 @@ html, body {
 .item-input:focus, .tier-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
 .item-inputs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .item-inputs .tier { color: var(--dim); font-size: 12px; }
+.tier-block {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border: 1px solid rgba(46, 51, 63, .7); border-radius: 7px;
+}
+.tier-block .tier-label { color: var(--dim); font-size: 12px; }
 .item-desc { color: var(--dim); font-size: 12px; margin-top: 5px; line-height: 1.5; }
 .mark.ok { color: var(--ok); }
 
