@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<link rel="icon" href="favicon.ico" />
-<title>磁石战士 Mod 编辑器</title>
-<link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8" />
+  <link rel="icon" href="app-icon.png" />
+  <title>磁石战士 Mod 编辑器</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 <div class="app">
@@ -27,33 +27,181 @@
 
   <div class="body">
     <nav class="sidenav">
-      <button class="nav-item active" data-view="features">功能模组</button>
-      <button class="nav-item" data-view="items">单项修改</button>
-      <button class="nav-item" data-view="values">数值配置</button>
+      <button class="nav-item active" data-view="toggles">快速开关</button>
+      <button class="nav-item" data-view="weapons">武器解锁</button>
+      <button class="nav-item" data-view="spells">法术调整</button>
+      <button class="nav-item" data-view="rooms">房间管理</button>
+      <button class="nav-item" data-view="enchants">附魔编辑</button>
+      <button class="nav-item" data-view="catalysts">出门催化</button>
+      <button class="nav-item" data-view="botanist">植物商人</button>
+      <button class="nav-item" data-view="values">基础数值</button>
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-      <div class="nav-note">v0.4.0</div>
+      <div class="nav-note">v0.5.0</div>
     </nav>
 
     <main class="content">
-      <section class="view active" id="view-features">
-        <div id="featuresContainer"></div>
-      </section>
-
-      <section class="view" id="view-items">
-        <div class="toolbar">
-          <input id="itemSearch" class="search-input" spellcheck="false"
-                 placeholder="搜索单项：法术名 / 房间名 / 催化名 / 数值用途…" />
-          <span class="dim" id="itemHint">每个单项都能单独改数值、单独决定是否启用；档位项可逐档编辑等级与效果</span>
+      <!-- ════════ 快速开关 ════════ -->
+      <section class="view active" id="view-toggles">
+        <div class="card">
+          <div class="card-head"><h2>法术排名显示</h2>
+            <label class="switch"><input type="checkbox" id="tgRank"><i></i></label>
+          </div>
+          <p class="card-desc">给全部 202 个法术名追加品阶颜色标注（T1 / T2 / T3 / NO），如「火焰雨（T3）」。纯文本显示改动，不影响任何数值与行为。</p>
         </div>
-        <div id="itemsContainer"></div>
+        <div class="card">
+          <div class="card-head"><h2>快乐钥匙日食房</h2>
+            <label class="switch"><input type="checkbox" id="tgHappyKey"><i></i></label>
+          </div>
+          <p class="card-desc">重排战斗房波次字母序列并调整连段权重（31 处），战斗中出现更多连段组合。唯一开关，不做细分自定义。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>灵剑增强</h2>
+            <label class="switch"><input type="checkbox" id="tgSword"><i></i></label>
+          </div>
+          <p class="card-desc">灵剑命中时视为<b>法术命中</b>，可触发法术相关特效、词条与装备效果。</p>
+          <div class="tg-sub">
+            <input type="checkbox" id="tgSwordCircle">
+            <label for="tgSwordCircle">包含灵剑圈（灵剑旋风命中也算作法术命中）</label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>毒液伤害</h2>
+            <div class="card-actions">
+              <input class="num-input" type="number" id="tgVenom" value="4" disabled>
+              <button class="btn sm ghost" id="venomReset">恢复原版</button>
+            </div>
+          </div>
+          <p class="card-desc">毒液持续伤害每次跳动数值。原版 <b class="mono">4</b>，原 Mod 为 8 倍 <b class="mono">32</b>。</p>
+        </div>
       </section>
 
+      <!-- ════════ 武器解锁 ════════ -->
+      <section class="view" id="view-weapons">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>打开开关 = 该武器被动的解锁门槛改为 1（开局即可解锁）；关闭 = 恢复原版门槛。改动需点底部「应用修改」后重开游戏生效。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="weaponSearch" placeholder="搜索：被动名（如 临别馈赠）…">
+            <span class="counter" id="weaponCounter"></span>
+            <button class="btn sm ghost" id="weaponUnlockAll">全部解锁</button>
+            <button class="btn sm ghost" id="weaponResetAll">全部还原</button>
+          </div>
+          <div class="form-grid" id="weaponGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 法术调整 ════════ -->
+      <section class="view" id="view-spells">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>每项前可直接修改<b>法力消耗</b>，默认为原版值；改动过的项会<b>金色高亮</b>，把数值改回原版即自动还原。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="spellSearch" placeholder="搜索：法术名 / 编号（如 火焰雨、57）…">
+            <label class="check-label"><input type="checkbox" id="spellOnlyMod">只看已修改</label>
+            <span class="counter" id="spellCounter"></span>
+            <button class="btn sm ghost" id="spellResetAll">全部还原</button>
+          </div>
+          <div class="form-grid wide" id="spellGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 房间管理 ════════ -->
+      <section class="view" id="view-rooms">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>仅列出<b>常规随机出现</b>的房间类型。「不再出现」= 权重设为 0；也可直接改权重数值。
+            Boss 房、序章、商店等<b>流程固定</b>的特殊房间不在此列（改动会破坏流程，故不提供）。
+          </p>
+          <div class="toolbar">
+            <span class="counter" id="roomCounter"></span>
+            <button class="btn sm ghost" id="roomResetAll">全部还原</button>
+          </div>
+          <div class="form-grid" id="roomGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 附魔编辑 ════════ -->
+      <section class="view" id="view-enchants">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>每条附魔 = <b>触发时机 + 触发概率 + 效果 + 效果值</b>。点「编辑」在弹窗中调整，保存后卡片高亮。
+            原 Mod「诅咒附魔变附加毒液」等价于行 <b class="mono">231</b> / <b class="mono">232</b> 的修改。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="encSearch" placeholder="搜索：名称 / 行号（如 毒液、231）…">
+            <select class="select" id="encFilterTier"><option value="">品质：全部</option></select>
+            <select class="select" id="encFilterElem"><option value="">元素：全部</option></select>
+            <select class="select" id="encFilterEffect"><option value="">效果：全部</option></select>
+            <label class="check-label"><input type="checkbox" id="encOnlyMod">只看已修改</label>
+            <span class="counter" id="encCounter"></span>
+          </div>
+          <div class="form-grid wide" id="encGrid"></div>
+          <p class="hint" style="margin-top:10px">
+            注：附魔名称由「品质 · 元素 · 效果」组合显示（数据表中无独立名称列，行号用于区分同名条目）；
+            「~」开头的概率为引擎内命名档位（很低/低/中/高）的估算值。
+          </p>
+        </div>
+      </section>
+
+      <!-- ════════ 出门催化 ════════ -->
+      <section class="view" id="view-catalysts">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>勾选后该催化的<b>解锁等级全部压到 1</b>（即出门即可选，效果数值保持原版）；不勾选 = 保持原版。「灵体伙伴」勾选后可额外设置出门数量。
+          </p>
+          <div class="toolbar">
+            <span class="counter" id="catCounter"></span>
+            <button class="btn sm ghost" id="catAll">全选</button>
+            <button class="btn sm ghost" id="catNone">清空</button>
+          </div>
+          <div class="form-grid" id="catGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 植物商人 ════════ -->
+      <section class="view" id="view-botanist">
+        <div class="card">
+          <div class="card-head"><h2>植物商人（赐福 / 诅咒房）</h2></div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">赐福重掷次数</div>
+              <div class="tg-desc">每级可重掷赐福选项的次数。原版 <b class="mono">1</b>，原 Mod 为 <b class="mono">1000</b>（等效无限刷新）。</div>
+            </div>
+            <input class="num-input" type="number" id="valReroll" disabled>
+            <button class="link sm" id="rerollReset">恢复原版</button>
+          </div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">诅咒望远镜重掷次数</div>
+              <div class="tg-desc">重掷诅咒选项的次数。原版 <b class="mono">1</b>。</div>
+            </div>
+            <input class="num-input" type="number" id="valTeleReroll" disabled>
+            <button class="link sm" id="teleRerollReset">恢复原版</button>
+          </div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">遗物槽位（光环数量）</div>
+              <div class="tg-desc">植物商人「更多力量！」每级提升的遗物（光环）槽位上限。原版 <b class="mono">1</b>，原 Mod「八光环」为 <b class="mono">2</b>。</div>
+            </div>
+          </div>
+          <div class="slider-row" style="padding:4px 0">
+            <input type="range" id="valRelic" min="1" max="8" step="1" value="1" disabled>
+            <span class="slider-val" id="valRelicShow">1</span>
+            <button class="link sm" id="relicReset">恢复原版</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════ 基础数值 ════════ -->
       <section class="view" id="view-values">
         <div id="paramsContainer"></div>
       </section>
 
+      <!-- ════════ 备份与还原 ════════ -->
       <section class="view" id="view-backup">
         <div class="card">
           <div class="card-head">
@@ -67,6 +215,7 @@
         </div>
       </section>
 
+      <!-- ════════ 设置 ════════ -->
       <section class="view" id="view-settings">
         <div class="card">
           <div class="card-head"><h2>基准与版本校验</h2></div>
@@ -86,11 +235,10 @@
           <p class="hint">
             本工具直接修改游戏根目录下的 Construct 数据文件（c2array / c2dictionary），
             改动会在下次启动游戏时生效；写入前自动备份，可一键还原。<br />
-            「功能模组」按作者分享的整份改动收纳，已按语义键（Handler ID / ROOM ID /
-            催化名 / 法术 key）提取成精准补丁，不再整表覆盖，因此不会把数据回退到旧版本；
-            「单项修改」把每份 Mod 的改动拆成可单独编辑、单独启用的条目，来源与作用在条目上都有说明。<br />
-            功能模组来自社区分享的改动，应用前会比对期望原值，与当前版本不一致时会提示但不阻止
-            （可能只是游戏更新了）；未勾选的功能会把对应数据还原成原版。
+            页面说明：<b>快速开关</b>是原 Mod 的整体功能；<b>武器解锁 / 法术调整 / 房间管理 / 附魔编辑 / 出门催化 /
+            植物商人</b>把社区 Mod 的改动拆成可自由组合的条目，列表在打开时从当前游戏数据实时读取；
+            <b>基础数值</b>是角色与资源的常规数值。所有改动统一由底部「应用修改」写入，取消勾选的数据会自动还原成原版。<br />
+            编辑器版本 v0.5.0。功能模组来自社区分享的改动，应用前会比对期望原值，与当前版本不一致时会提示但不阻止。
           </p>
           <p class="hint" id="aboutText"></p>
         </div>
@@ -107,7 +255,42 @@
     </div>
   </footer>
 </div>
+
+<!-- 附魔编辑弹窗 -->
+<div class="modal-mask" id="encModalMask">
+  <div class="modal">
+    <h3 id="encModalTitle">附魔编辑</h3>
+    <div class="m-sub" id="encModalSub"></div>
+    <div class="m-field"><label>触发时机</label>
+      <select class="m-select" id="mTrigger">
+        <option value="modTrigger_onHit">命中时</option>
+        <option value="modTrigger_onLaunch">施放时</option>
+      </select>
+    </div>
+    <div class="m-field"><label>触发概率</label>
+      <select class="m-select" id="mCond"></select>
+    </div>
+    <div class="m-field"><label>效果</label>
+      <select class="m-select" id="mEffect"></select>
+    </div>
+    <div class="m-field"><label>效果值</label>
+      <input class="m-input" id="mValue" spellcheck="false">
+    </div>
+    <p class="m-note">效果值含义随效果而定：状态类为「层数」，伤害类为「百分比」（如 20%）。原版值显示在下方备注。</p>
+    <div class="m-field" style="margin-bottom:0"><label>原版</label>
+      <span class="m-orig" id="mOrig"></span>
+    </div>
+    <div class="m-foot">
+      <button class="btn ghost" id="mReset">恢复原版</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="mCancel">取消</button>
+      <button class="btn primary" id="mSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 <script src="app.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>

@@ -1,0 +1,738 @@
+// 磁石战士 Mod 编辑器 —— 数据 Mod 七个页面（快速开关 / 武器解锁 / 法术调整 /
+// 房间管理 / 附魔编辑 / 出门催化 / 植物商人）。
+// 依赖 app.js 暴露的 window.EDITOR；条目列表来自后端 list_catalog（实时读取原始数据）。
+(function () {
+  "use strict";
+
+  const E = window.EDITOR;
+  if (!E) return;
+  const $ = (id) => document.getElementById(id);
+  const invoke = E.invoke;
+
+  // ── 标签映射（展示层） ─────────────────────────────────
+  const QUALITY = { 1: "普通", 2: "英雄", 3: "星体", 4: "神话" };
+  const ELEM = { neutral: "无", fire: "火", ice: "冰", electric: "电", poison: "毒" };
+  const TRIGGER = { modTrigger_onHit: "命中时", modTrigger_onLaunch: "施放时" };
+  const COND = {
+    modCondition_always: "必定（100%）", modCondition_chanceVeryLow: "很低（~10%）",
+    modCondition_chanceLow: "低（~20%）", modCondition_chanceMedium: "中（~30%）",
+    modCondition_chanceHigh: "高（~40%）", modCondition_chance10: "10%",
+    modCondition_chance30: "30%", modCondition_chance50: "50%",
+  };
+  const EFFECT = {
+    modEffect_addEffect_poison: "附加毒液", modEffect_addEffect_burn: "附加灼烧",
+    modEffect_addEffect_freeze: "附加冰冻", modEffect_addEffect_electrify: "附加感电",
+    modEffect_addEffect_pacification: "附加安抚", modEffect_addEffect_vulnerability: "附加易伤",
+    modEffect_addEffect_targetting: "施加锁定", modEffect_lifesteal: "吸血",
+    modEffect_bonusDamage: "额外伤害", modEffect_manaLose: "失去法力", modEffect_manaSteal: "夺取法力",
+    modEffect_critical: "触发暴击", modEffect_shield: "护盾", modEffect_barrier: "屏障",
+    modEffect_strength: "力量", modEffect_speed: "攻击速度", modEffect_meteor: "流星",
+    modEffect_plasma: "等离子", modEffect_thunderStrike: "雷霆打击", modEffect_castMissile: "发射飞弹",
+    modEffect_toxicExplosion: "毒气爆炸", modEffect_ember: "余烬", modEffect_thunderOrb: "雷电宝珠",
+    modEffect_snowFlake: "雪花", modEffect_iceIdol: "冰像", modEffect_stalactite: "钟乳石",
+    modEffect_ignition: "点燃", modEffect_wisp: "鬼火", modEffect_playerBuff_fireShield: "火盾",
+    modEffect_storm: "风暴", modEffect_spiritSword: "灵剑", modEffect_yaleeSummon: "召唤亚力",
+    modEffect_cats: "亚力的疯狂", modEffect_sapling: "树苗", modEffect_iceSword: "冰剑",
+    modEffect_slime: "史莱姆", modEffect_pacificationWave: "安抚波", modEffect_vulnerabilityWave: "易伤波",
+  };
+  const ROOM_NAMES = {
+    fight: "战斗房", yaleeKingdom: "亚力王国", bar: "酒吧", rest: "休息房", exploration: "探索房",
+    challenge: "挑战房", spellRoom: "法术房", gambitRoom: "赌局房", featherRoom: "羽毛房",
+    sunRoom: "太阳房", moonRoom: "月亮房", npcRoom: "NPC房", cursedTelescope: "诅咒望远镜房",
+    neutralRoom: "中立房", ravenRoom: "渡鸦房", forge: "锻造房", eliteFight: "精英战",
+  };
+  // 只展示常规随机房间；流程固定的（Boss/序章/商店/小Boss/精英Boss/选择界面等）不列出。
+  const REGULAR_ROOMS = ["fight", "yaleeKingdom", "bar", "rest", "exploration", "challenge",
+    "spellRoom", "gambitRoom", "featherRoom", "sunRoom", "moonRoom", "npcRoom",
+    "cursedTelescope", "neutralRoom", "ravenRoom", "forge", "eliteFight"];
+  const SUMMON_ABILITY = "startBuff_randomNPCSummon";
+
+  // ── 页面状态 ──────────────────────────────────────────
+  const page = {
+    toggles: { rank: false, happy: false, sword: false, circle: true, venom: null },
+    weapons: new Set(),   // "h_w_p"
+    spells: new Map(),    // id -> mana
+    rooms: new Map(),     // room id -> weight
+    enchants: new Map(),  // row -> {trigger, cond, effect, value}
+    cats: new Set(),      // ability
+    summon: null,         // 灵体伙伴出门数量
+    botanist: { blessing: null, telescope: null, relic: null },
+  };
+
+  let catalog = null;
+  const presets = {};   // 预设补丁缓存（快速开关用）
+
+  const keyOf = (w) => `${w.h}_${w.w}_${w.p}`;
+  const encTitle = (e) => {
+    const q = QUALITY[e.tier] || (e.tier ? "T" + e.tier : "");
+    const el = ELEM[e.element] ?? e.element ?? "";
+    const eff = EFFECT[e.effect] || e.effect;
+    return [q, el, eff].filter(Boolean).join(" · ");
+  };
+  const encSummary = (e) =>
+    `${TRIGGER[e.trigger] || e.trigger || "—"} · ${COND[e.cond] || e.cond || "—"} · 值 ${e.value} · 行 #${e.row}`;
+
+  async function preloadPresets() {
+    const names = [
+      "localisation_spell_rank",
+      "fightroom_happy_key",
+      "hithandler_sword_no_circle",
+      "hithandler_sword_with_circle",
+    ];
+    await Promise.all(names.map(async (n) => {
+      try {
+        presets[n] = await (await fetch(`presets/${n}.json`)).json();
+      } catch (err) {
+        console.error("预设加载失败", n, err);
+      }
+    }));
+  }
+
+  // ── 通用小组件 ────────────────────────────────────────
+  function el(tag, cls, html) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (html !== undefined) node.innerHTML = html;
+    return node;
+  }
+
+  // 紧凑表单项：[开关] 名称（+副文本）；点击开关区域由 label 原生处理，避免二次触发。
+  function buildSwitchItem(name, sub, checked, onChange) {
+    const item = el("div", "fi" + (checked ? " on" : ""));
+    item.innerHTML =
+      `<span><label class="switch"><input type="checkbox"><i></i></label></span>` +
+      `<div class="fi-main"><div class="fi-name"></div>` +
+      (sub ? `<div class="fi-sub"></div>` : "") +
+      `</div>`;
+    item.querySelector(".fi-name").textContent = name;
+    if (sub) item.querySelector(".fi-sub").textContent = sub;
+    const cb = item.querySelector("input");
+    cb.checked = !!checked;
+    cb.addEventListener("change", () => {
+      item.classList.toggle("on", cb.checked);
+      onChange(cb.checked);
+    });
+    item.addEventListener("click", (e) => {
+      if (e.target.closest("label.switch") || e.target.closest("input")) return;
+      cb.click();
+    });
+    return { item, cb };
+  }
+
+  // ── 1. 快速开关 ───────────────────────────────────────
+  function initToggles() {
+    const bind = (id, key) => {
+      const cb = $(id);
+      cb.addEventListener("change", () => {
+        page.toggles[key] = cb.checked;
+        E.updateDirty();
+      });
+    };
+    bind("tgRank", "rank");
+    bind("tgHappyKey", "happy");
+    bind("tgSword", "sword");
+    $("tgSwordCircle").addEventListener("change", (e) => {
+      page.toggles.circle = e.target.checked;
+      E.updateDirty();
+    });
+    $("tgVenom").addEventListener("input", (e) => {
+      const orig = catalog?.venom ? catalog.venom.min : 4;
+      const v = E.num(e.target.value);
+      page.toggles.venom = v !== null && !E.same(v, orig) ? v : null;
+      E.updateDirty();
+    });
+    $("venomReset").addEventListener("click", () => {
+      const orig = catalog?.venom ? catalog.venom.min : 4;
+      $("tgVenom").value = orig;
+      page.toggles.venom = null;
+      E.updateDirty();
+    });
+  }
+
+  function syncToggles() {
+    if (!catalog) return;
+    $("tgVenom").disabled = false;
+    $("tgVenom").value = page.toggles.venom ?? (catalog.venom ? catalog.venom.min : 4);
+  }
+
+  // ── 2. 武器解锁 ───────────────────────────────────────
+  function buildWeapons() {
+    const grid = $("weaponGrid");
+    grid.innerHTML = "";
+    if (!catalog) return;
+    for (const w of catalog.weapons) {
+      const key = keyOf(w);
+      const { item, cb } = buildSwitchItem(w.name, "", page.weapons.has(key), (on) => {
+        if (on) page.weapons.add(key);
+        else page.weapons.delete(key);
+        E.updateDirty();
+      });
+      item.dataset.key = key;
+      grid.appendChild(item);
+    }
+    $("weaponCounter").textContent = `已解锁 ${page.weapons.size} / ${catalog.weapons.length}`;
+  }
+
+  function weaponFilter() {
+    const q = $("weaponSearch").value.trim().toLowerCase();
+    document.querySelectorAll("#weaponGrid .fi").forEach((it) => {
+      it.style.display = !q || it.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  }
+
+  function initWeapons() {
+    $("weaponSearch").addEventListener("input", weaponFilter);
+    $("weaponUnlockAll").addEventListener("click", () => {
+      if (!catalog) return;
+      catalog.weapons.forEach((w) => page.weapons.add(keyOf(w)));
+      buildWeapons();
+      weaponFilter();
+      E.updateDirty();
+    });
+    $("weaponResetAll").addEventListener("click", () => {
+      page.weapons.clear();
+      buildWeapons();
+      weaponFilter();
+      E.updateDirty();
+    });
+  }
+
+  // ── 3. 法术调整 ───────────────────────────────────────
+  function buildSpells() {
+    const grid = $("spellGrid");
+    grid.innerHTML = "";
+    if (!catalog) return;
+    for (const s of catalog.spells) {
+      const changed = page.spells.has(s.id);
+      const item = el("div", "fi" + (changed ? " on" : ""));
+      item.dataset.id = s.id;
+      item.innerHTML =
+        `<div class="fi-main"><div class="fi-name"></div><div class="fi-sub"></div></div>` +
+        `<div class="mana-box"><span class="mana-label">法力</span>` +
+        `<input class="mana-input" type="number" data-orig="${s.mana ?? ""}"></div>`;
+      item.querySelector(".fi-name").textContent = s.name;
+      item.querySelector(".fi-sub").textContent = s.desc || "";
+      const inp = item.querySelector(".mana-input");
+      inp.value = changed ? page.spells.get(s.id) : s.mana;
+      inp.classList.toggle("changed", changed);
+      inp.addEventListener("input", () => {
+        const v = E.num(inp.value);
+        if (v !== null && !E.same(v, s.mana)) {
+          page.spells.set(s.id, v);
+          inp.classList.add("changed");
+          item.classList.add("on");
+        } else {
+          page.spells.delete(s.id);
+          inp.classList.remove("changed");
+          item.classList.remove("on");
+        }
+        $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
+        E.updateDirty();
+      });
+      grid.appendChild(item);
+    }
+    $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
+  }
+
+  function spellFilter() {
+    const q = $("spellSearch").value.trim().toLowerCase();
+    const only = $("spellOnlyMod").checked;
+    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
+      const okQ = !q || it.textContent.toLowerCase().includes(q);
+      const okM = !only || it.classList.contains("on");
+      it.style.display = okQ && okM ? "" : "none";
+    });
+  }
+
+  function initSpells() {
+    $("spellSearch").addEventListener("input", spellFilter);
+    $("spellOnlyMod").addEventListener("change", spellFilter);
+    $("spellResetAll").addEventListener("click", () => {
+      page.spells.clear();
+      buildSpells();
+      spellFilter();
+      E.updateDirty();
+      E.toast("法术法力已全部还原为原版（应用后生效）", "ok");
+    });
+  }
+
+  // ── 4. 房间管理 ───────────────────────────────────────
+  function buildRooms() {
+    const grid = $("roomGrid");
+    grid.innerHTML = "";
+    if (!catalog) return;
+    const rooms = catalog.rooms.filter((r) => REGULAR_ROOMS.includes(r.type_name));
+    for (const r of rooms) {
+      const id = String(r.room);
+      const off = page.rooms.has(id);
+      const weight = off ? page.rooms.get(id) : r.weight;
+      const item = el("div", "fi" + (off ? " on" : ""));
+      item.dataset.room = id;
+      item.innerHTML =
+        `<span><label class="switch"><input type="checkbox"><i></i></label></span>` +
+        `<div class="fi-main"><div class="fi-name"></div>` +
+        `<div class="fi-sub mono">权重 <span class="rw">${r.weight}</span></div></div>` +
+        `<div class="mana-box"><span class="mana-label">权重</span>` +
+        `<input class="mana-input" type="number" step="0.05" data-orig="${r.weight}"></div>`;
+      item.querySelector(".fi-name").textContent = ROOM_NAMES[r.type_name] || r.type_name;
+      const cb = item.querySelector("input");
+      const inp = item.querySelector(".mana-input");
+      cb.checked = off;
+      inp.value = weight;
+      inp.disabled = off;
+      inp.classList.toggle("changed", off);
+      cb.addEventListener("change", () => {
+        if (cb.checked) {
+          page.rooms.set(id, 0);
+          inp.value = 0;
+          inp.disabled = true;
+          inp.classList.add("changed");
+          item.classList.add("on");
+        } else {
+          page.rooms.delete(id);
+          inp.value = r.weight;
+          inp.disabled = false;
+          inp.classList.remove("changed");
+          item.classList.remove("on");
+        }
+        item.querySelector(".rw").textContent = inp.value;
+        $("roomCounter").textContent = `已修改 ${page.rooms.size} / ${rooms.length}`;
+        E.updateDirty();
+      });
+      inp.addEventListener("input", () => {
+        const v = E.num(inp.value);
+        if (v !== null && !E.same(v, r.weight)) {
+          page.rooms.set(id, v);
+          inp.classList.add("changed");
+          item.classList.add("on");
+        } else {
+          page.rooms.delete(id);
+          inp.classList.remove("changed");
+          item.classList.remove("on");
+        }
+        item.querySelector(".rw").textContent = inp.value;
+        $("roomCounter").textContent = `已修改 ${page.rooms.size} / ${rooms.length}`;
+        E.updateDirty();
+      });
+      grid.appendChild(item);
+    }
+    $("roomCounter").textContent = `已修改 ${page.rooms.size} / ${rooms.length}`;
+  }
+
+  function initRooms() {
+    $("roomResetAll").addEventListener("click", () => {
+      page.rooms.clear();
+      buildRooms();
+      E.updateDirty();
+      E.toast("房间设置已全部还原（应用后生效）", "ok");
+    });
+  }
+
+  // ── 5. 附魔编辑 ───────────────────────────────────────
+  function buildEnchants() {
+    const grid = $("encGrid");
+    grid.innerHTML = "";
+    if (!catalog) return;
+    for (const e0 of catalog.enchants) {
+      grid.appendChild(buildEncCard(e0));
+    }
+    updateEncCount();
+  }
+
+  function buildEncCard(orig) {
+    const edit = page.enchants.get(orig.row);
+    const cur = edit ? Object.assign({}, orig, edit) : orig;
+    const card = el("div", "enc-card" + (edit ? " on" : ""));
+    card.dataset.enc = orig.row;
+    card.innerHTML =
+      `<div class="enc-head"><div class="enc-name"></div>` +
+      `<button class="btn sm enc-edit-btn">编辑</button></div>` +
+      `<div class="enc-summary">${encSummary(cur)}</div>`;
+    card.querySelector(".enc-name").textContent = encTitle(cur);
+    card.querySelector(".enc-edit-btn").addEventListener("click", () => openEncModal(orig.row));
+    return card;
+  }
+
+  function rerenderEnc(row) {
+    const orig = catalog.enchants.find((e) => e.row === row);
+    if (!orig) return;
+    const grid = $("encGrid");
+    const old = grid.querySelector(`.enc-card[data-enc="${row}"]`);
+    if (old) old.remove();
+    grid.appendChild(buildEncCard(orig));
+    encFilter();
+  }
+
+  function updateEncCount() {
+    $("encCounter").textContent = `已修改 ${page.enchants.size} 条`;
+  }
+
+  function initEncFilters() {
+    if (!catalog) return;
+    const fill = (id, values, labelFn, emptyLabel) => {
+      const sel = $(id);
+      const current = sel.value;
+      sel.innerHTML = `<option value="">${emptyLabel}</option>` +
+        values.map((v) => `<option value="${v}">${labelFn(v)}</option>`).join("");
+      if ([...sel.options].some((o) => o.value === current)) sel.value = current;
+    };
+    fill("encFilterTier", [...new Set(catalog.enchants.map((e) => String(e.tier)))].sort(),
+      (v) => QUALITY[v] || "T" + v, "品质：全部");
+    fill("encFilterElem", [...new Set(catalog.enchants.map((e) => e.element))].sort(),
+      (v) => ELEM[v] ?? v, "元素：全部");
+    fill("encFilterEffect", [...new Set(catalog.enchants.map((e) => e.effect))].sort(),
+      (v) => EFFECT[v] || v, "效果：全部");
+  }
+
+  function encFilter() {
+    if (!catalog) return;
+    const q = $("encSearch").value.trim().toLowerCase();
+    const tier = $("encFilterTier").value;
+    const elem = $("encFilterElem").value;
+    const effect = $("encFilterEffect").value;
+    const only = $("encOnlyMod").checked;
+    document.querySelectorAll("#encGrid .enc-card").forEach((card) => {
+      const row = Number(card.dataset.enc);
+      const orig = catalog.enchants.find((e) => e.row === row);
+      const okQ = !q || (card.textContent.toLowerCase().includes(q) || String(row).includes(q));
+      const okT = !tier || String(orig?.tier) === tier;
+      const okE = !elem || orig?.element === elem;
+      const okF = !effect || orig?.effect === effect;
+      const okM = !only || page.enchants.has(row);
+      card.style.display = okQ && okT && okE && okF && okM ? "" : "none";
+    });
+  }
+
+  function initEnchants() {
+    ["encSearch", "encFilterTier", "encFilterElem", "encFilterEffect", "encOnlyMod"].forEach((id) => {
+      $(id).addEventListener(id === "encSearch" ? "input" : "change", encFilter);
+    });
+    // 弹窗内下拉只填一次。
+    $("mCond").innerHTML = Object.keys(COND).map((k) => `<option value="${k}">${COND[k]}</option>`).join("");
+    $("mEffect").innerHTML = Object.keys(EFFECT).map((k) => `<option value="${k}">${EFFECT[k]}</option>`).join("");
+    $("mCancel").addEventListener("click", closeEncModal);
+    $("encModalMask").addEventListener("click", (e) => {
+      if (e.target === $("encModalMask")) closeEncModal();
+    });
+    $("mSave").addEventListener("click", saveEncModal);
+    $("mReset").addEventListener("click", resetEncModal);
+  }
+
+  let editingRow = null;
+  function openEncModal(row) {
+    const orig = catalog.enchants.find((e) => e.row === row);
+    if (!orig) return;
+    editingRow = row;
+    const edit = page.enchants.get(row);
+    const cur = edit ? Object.assign({}, orig, edit) : orig;
+    $("encModalTitle").textContent = encTitle(orig);
+    $("encModalSub").textContent = `行 #${orig.row} · 修改后卡片会高亮，应用修改后生效`;
+    $("mTrigger").value = cur.trigger;
+    $("mCond").value = cur.cond;
+    $("mEffect").value = cur.effect;
+    $("mValue").value = cur.value;
+    $("mOrig").textContent = `触发 ${TRIGGER[orig.trigger] || orig.trigger} · ${COND[orig.cond] || orig.cond} · ${EFFECT[orig.effect] || orig.effect} · 值 ${orig.value}`;
+    $("encModalMask").classList.add("show");
+  }
+
+  function closeEncModal() {
+    $("encModalMask").classList.remove("show");
+    editingRow = null;
+  }
+
+  function parseValueInput(text, orig) {
+    const t = String(text).trim();
+    if (t !== "" && Number.isFinite(Number(t))) {
+      // 原值是数字就写数字，否则保持字符串（如 "20%"）。
+      return typeof orig === "number" ? Number(t) : (Number.isInteger(Number(t)) ? Number(t) : Number(t));
+    }
+    return t;
+  }
+
+  function saveEncModal() {
+    if (editingRow === null) return;
+    const row = editingRow;
+    const orig = catalog.enchants.find((e) => e.row === row);
+    const edit = {
+      trigger: $("mTrigger").value,
+      cond: $("mCond").value,
+      effect: $("mEffect").value,
+      value: parseValueInput($("mValue").value, orig.value),
+    };
+    const changed = edit.trigger !== orig.trigger || edit.cond !== orig.cond ||
+      edit.effect !== orig.effect || JSON.stringify(edit.value) !== JSON.stringify(orig.value);
+    if (changed) page.enchants.set(row, edit);
+    else page.enchants.delete(row);
+    rerenderEnc(row);
+    updateEncCount();
+    E.updateDirty();
+    E.toast(`附魔 行#${row} 已保存（应用后生效）`, "ok");
+    closeEncModal();
+  }
+
+  function resetEncModal() {
+    if (editingRow === null) return;
+    page.enchants.delete(editingRow);
+    rerenderEnc(editingRow);
+    updateEncCount();
+    E.updateDirty();
+    E.toast(`附魔 行#${editingRow} 已恢复原版（应用后生效）`, "ok");
+    closeEncModal();
+  }
+
+  // ── 6. 出门催化 ───────────────────────────────────────
+  function buildCatalysts() {
+    const grid = $("catGrid");
+    grid.innerHTML = "";
+    if (!catalog) return;
+    for (const c of catalog.catalysts) {
+      const checked = page.cats.has(c.ability);
+      const isSummon = c.ability === SUMMON_ABILITY;
+      const item = el("div", "fi" + (checked ? " on" : ""));
+      item.innerHTML =
+        `<input type="checkbox">` +
+        `<div class="fi-main"><div class="fi-name"></div><div class="fi-sub mono">${c.ability}</div>` +
+        (isSummon
+          ? `<div class="tg-sub">出门数量 <input class="mana-input" type="number" min="1" style="width:64px">` +
+            `<span class="dim">原版 ${c.pairs.find((p) => p[0] === 20)?.[1] ?? 1}</span></div>`
+          : "") +
+        `</div>`;
+      item.querySelector(".fi-name").textContent = c.name || c.ability;
+      const cb = item.querySelector("input[type=checkbox]");
+      const extra = item.querySelector(".tg-sub input");
+      cb.checked = checked;
+      if (extra) {
+        extra.disabled = !checked;
+        extra.value = page.summon ?? 15;
+        extra.addEventListener("input", () => {
+          const v = E.num(extra.value);
+          page.summon = v !== null && v >= 1 ? v : null;
+          E.updateDirty();
+        });
+        extra.addEventListener("click", (e) => e.stopPropagation());
+      }
+      cb.addEventListener("change", () => {
+        item.classList.toggle("on", cb.checked);
+        if (cb.checked) {
+          page.cats.add(c.ability);
+          // 勾选灵体伙伴时，数量输入框里的默认值（15）即生效值。
+          if (isSummon && page.summon === null) {
+            page.summon = E.num(extra.value) ?? null;
+          }
+        } else {
+          page.cats.delete(c.ability);
+          if (isSummon) page.summon = null;
+        }
+        if (extra) extra.disabled = !cb.checked;
+        $("catCounter").textContent = `已选 ${page.cats.size} / ${catalog.catalysts.length}`;
+        E.updateDirty();
+      });
+      item.addEventListener("click", (e) => {
+        if (e.target.closest("input") || e.target.closest(".tg-sub")) return;
+        cb.click();
+      });
+      grid.appendChild(item);
+    }
+    $("catCounter").textContent = `已选 ${page.cats.size} / ${catalog.catalysts.length}`;
+  }
+
+  function initCatalysts() {
+    $("catAll").addEventListener("click", () => {
+      if (!catalog) return;
+      catalog.catalysts.forEach((c) => page.cats.add(c.ability));
+      buildCatalysts();
+      E.updateDirty();
+    });
+    $("catNone").addEventListener("click", () => {
+      page.cats.clear();
+      page.summon = null;
+      buildCatalysts();
+      E.updateDirty();
+    });
+  }
+
+  // ── 7. 植物商人 ───────────────────────────────────────
+  function initBotanist() {
+    const bindNum = (id, key, resetId) => {
+      const inp = $(id);
+      inp.addEventListener("input", () => {
+        const orig = botanistOrig(key);
+        const v = E.num(inp.value);
+        page.botanist[key] = v !== null && !E.same(v, orig) ? v : null;
+        E.updateDirty();
+      });
+      $(resetId).addEventListener("click", () => {
+        inp.value = botanistOrig(key);
+        page.botanist[key] = null;
+        E.updateDirty();
+      });
+    };
+    bindNum("valReroll", "blessing", "rerollReset");
+    bindNum("valTeleReroll", "telescope", "teleRerollReset");
+
+    const slider = $("valRelic");
+    slider.addEventListener("input", () => {
+      $("valRelicShow").textContent = slider.value;
+      const orig = botanistOrig("relic");
+      const v = Number(slider.value);
+      page.botanist.relic = !E.same(v, orig) ? v : null;
+      E.updateDirty();
+    });
+    $("relicReset").addEventListener("click", () => {
+      slider.value = botanistOrig("relic");
+      $("valRelicShow").textContent = slider.value;
+      page.botanist.relic = null;
+      E.updateDirty();
+    });
+  }
+
+  function botanistOrig(key) {
+    const b = catalog?.botanist;
+    if (key === "blessing") return b ? b.blessing_reroll : 1;
+    if (key === "telescope") return b ? b.telescope_reroll : 1;
+    return b ? b.relic_slot : 1;
+  }
+
+  function syncBotanist() {
+    if (!catalog?.botanist) return;
+    $("valReroll").disabled = false;
+    $("valTeleReroll").disabled = false;
+    $("valRelic").disabled = false;
+    $("valReroll").value = page.botanist.blessing ?? catalog.botanist.blessing_reroll;
+    $("valTeleReroll").value = page.botanist.telescope ?? catalog.botanist.telescope_reroll;
+    $("valRelic").value = page.botanist.relic ?? catalog.botanist.relic_slot;
+    $("valRelicShow").textContent = $("valRelic").value;
+  }
+
+  // ── 后端接口 ──────────────────────────────────────────
+  function patches() {
+    const out = [];
+    const t = page.toggles;
+    if (t.rank && presets.localisation_spell_rank) out.push(presets.localisation_spell_rank);
+    if (t.happy && presets.fightroom_happy_key) out.push(presets.fightroom_happy_key);
+    if (t.sword) {
+      const id = t.circle ? "hithandler_sword_with_circle" : "hithandler_sword_no_circle";
+      if (presets[id]) out.push(presets[id]);
+    }
+    if (t.venom !== null && catalog?.venom) {
+      const row = catalog.venom.row;
+      out.push({
+        id: "venom_custom",
+        target: "array_hithandler.json",
+        changes: [
+          [`/data/7/${row}/0`, t.venom, catalog.venom.min],
+          [`/data/8/${row}/0`, t.venom, catalog.venom.max],
+        ],
+      });
+    }
+    return out;
+  }
+
+  function edits() {
+    return {
+      weapons: [...page.weapons],
+      spells: Object.fromEntries(page.spells),
+      rooms: Object.fromEntries(page.rooms),
+      enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
+      catalysts: [...page.cats],
+      summon_count: page.summon,
+      venom_damage: page.toggles.venom,
+      blessing_reroll: page.botanist.blessing,
+      telescope_reroll: page.botanist.telescope,
+      relic_slots: page.botanist.relic,
+    };
+  }
+
+  function editTargets() {
+    const files = [];
+    const push = (f) => { if (!files.includes(f)) files.push(f); };
+    if (page.weapons.size) push("array_arsenal.json");
+    if (page.spells.size) push("dictionary_spellbook.json");
+    if (page.rooms.size) push("array_roombalancing.json");
+    if (page.enchants.size) push("array_modificatorsbook.json");
+    if (page.cats.size || page.summon !== null) push("array_voidcatalyst.json");
+    if (page.toggles.venom !== null) push("array_hithandler.json");
+    if (page.botanist.blessing !== null || page.botanist.telescope !== null || page.botanist.relic !== null) {
+      push("array_botanist.json");
+    }
+    return files;
+  }
+
+  function dirtyCount() {
+    let n = 0;
+    const t = page.toggles;
+    if (t.rank) n++;
+    if (t.happy) n++;
+    if (t.sword) n++;
+    if (t.venom !== null) n++;
+    n += page.weapons.size + page.spells.size + page.rooms.size + page.enchants.size;
+    n += page.cats.size + (page.summon !== null ? 1 : 0);
+    for (const k of ["blessing", "telescope", "relic"]) {
+      if (page.botanist[k] !== null) n++;
+    }
+    return n;
+  }
+
+  function exportState() {
+    return {
+      toggles: { ...page.toggles },
+      weapons: [...page.weapons],
+      spells: Object.fromEntries(page.spells),
+      rooms: Object.fromEntries(page.rooms),
+      enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
+      cats: [...page.cats],
+      summon: page.summon,
+      botanist: { ...page.botanist },
+    };
+  }
+
+  function hydrate(saved) {
+    if (!saved || typeof saved !== "object") return;
+    try {
+      if (saved.toggles) Object.assign(page.toggles, saved.toggles);
+      (saved.weapons || []).forEach((k) => page.weapons.add(k));
+      Object.entries(saved.spells || {}).forEach(([k, v]) => page.spells.set(Number(k), v));
+      Object.entries(saved.rooms || {}).forEach(([k, v]) => page.rooms.set(k, v));
+      Object.entries(saved.enchants || {}).forEach(([k, v]) => page.enchants.set(Number(k), v));
+      (saved.cats || []).forEach((k) => page.cats.add(k));
+      page.summon = saved.summon ?? null;
+      if (saved.botanist) Object.assign(page.botanist, saved.botanist);
+      // 界面复选框同步（目录加载后再由 build* 使用 page 状态）。
+      $("tgRank").checked = page.toggles.rank;
+      $("tgHappyKey").checked = page.toggles.happy;
+      $("tgSword").checked = page.toggles.sword;
+      $("tgSwordCircle").checked = page.toggles.circle;
+    } catch (err) {
+      console.error("恢复页面状态失败", err);
+    }
+  }
+
+  // ── 目录入口 ──────────────────────────────────────────
+  E.pages.setCatalog = (data) => {
+    catalog = data;
+    preloadPresets();
+    buildWeapons();
+    buildSpells();
+    buildRooms();
+    buildEnchants();
+    buildCatalysts();
+    initEncFilters();
+    syncToggles();
+    syncBotanist();
+    encFilter();
+  };
+  E.pages.patches = patches;
+  E.pages.edits = edits;
+  E.pages.editTargets = editTargets;
+  E.pages.dirtyCount = dirtyCount;
+  E.pages.exportState = exportState;
+  E.pages.hydrate = hydrate;
+
+  initToggles();
+  initWeapons();
+  initSpells();
+  initRooms();
+  initEnchants();
+  initCatalysts();
+  initBotanist();
+})();

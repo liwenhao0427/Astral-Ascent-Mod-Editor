@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>磁石战士 Mod 编辑器 · UI 原型</title>
+<style>
+:root {
+  --bg: #14161b; --bg-elev: #1d212a; --bg-elev-2: #232833; --border: #2e333f;
+  --text: #e8eaef; --text-body: #a7aebb; --dim: #79808e;
+  --accent: #e0b45c; --ok: #74d69a; --warn: #f2a65a; --danger: #eb6b6b;
+  --radius: 12px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text-body);
+  font: 14px/1.5 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; }
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* 顶栏 */
+.topbar { display: flex; align-items: center; gap: 18px; padding: 12px 18px;
+  background: #191d25; border-bottom: 1px solid var(--border); }
+.brand-title { color: var(--text); font-weight: 600; font-size: 15px; }
+.brand-sub { color: var(--dim); font-size: 11px; }
+.badge { padding: 5px 11px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+  border: 1px solid transparent; }
+.badge.warn { color: var(--warn); background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.35); }
+
+/* 主体 */
+.body { flex: 1; display: flex; min-height: 0; }
+.sidenav { width: 150px; flex: none; padding: 12px 8px; background: #171b22;
+  border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
+.nav-item { text-align: left; padding: 9px 12px; border-radius: 8px; background: transparent;
+  border: 0; color: var(--text-body); font: inherit; cursor: pointer; }
+.nav-item:hover { background: var(--bg-elev); }
+.nav-item.active { background: var(--bg-elev-2); color: var(--accent); font-weight: 600; }
+.nav-spacer { flex: 1; }
+.nav-note { color: var(--dim); font-size: 11px; padding: 0 12px; }
+
+.content { flex: 1; overflow-y: auto; padding: 18px 18px 90px; display: flex; flex-direction: column; gap: 14px; }
+.view { display: none; flex-direction: column; gap: 14px; }
+.view.active { display: flex; }
+
+/* 卡片 */
+.card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.card-head h2 { margin: 0; font-size: 14px; color: var(--text); font-weight: 600; }
+.card-desc { color: var(--dim); font-size: 12px; line-height: 1.6; margin: 0 0 10px; }
+.hint { margin: 0 0 10px; color: var(--dim); font-size: 12px; line-height: 1.6; }
+.hint b { color: var(--text-body); }
+.dim { color: var(--dim); }
+
+/* 工具行 */
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.search-input { flex: 1; max-width: 340px; min-width: 180px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text-body); padding: 8px 11px; font: inherit; font-size: 13px; }
+.search-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.counter { color: var(--dim); font-size: 12px; white-space: nowrap; }
+
+/* 输入 */
+.num-input { width: 100px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 7px; color: var(--text); padding: 8px 10px; font: inherit; font-size: 14px; }
+.num-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.num-input:disabled { opacity: .4; }
+input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
+
+/* 开关 */
+.switch { position: relative; display: inline-block; width: 38px; height: 21px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch i { position: absolute; inset: 0; background: #333a47; border-radius: 999px;
+  transition: .15s; cursor: pointer; }
+.switch i::after { content: ""; position: absolute; width: 15px; height: 15px; border-radius: 50%;
+  background: #8b93a1; top: 3px; left: 3px; transition: .15s; }
+.switch input:checked + i { background: rgba(224,180,92,.35); }
+.switch input:checked + i::after { background: var(--accent); transform: translateX(17px); }
+
+/* 按钮 */
+.btn { padding: 7px 14px; border-radius: 8px; font: inherit; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg-elev-2); color: var(--text-body); }
+.btn:hover { border-color: #3b4250; color: var(--text); }
+.btn.primary { background: linear-gradient(145deg,#b8862b,#d9a233); border-color: transparent;
+  color: #201a0d; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.btn.sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+.link { background: 0; border: 0; color: var(--text-body); cursor: pointer; font: inherit; padding: 0; }
+.link:hover { color: var(--accent); }
+.link.danger:hover { color: var(--danger); }
+.link.sm { font-size: 12px; }
+
+/* ── 表单网格（武器/法术/房间/附魔 统一布局，对齐出门催化） ── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 10px; }
+.form-grid.wide { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.fi { display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.fi:hover { border-color: #3b4250; }
+.fi.on { border-color: rgba(224,180,92,.45); background: rgba(224,180,92,.05); }
+.fi-main { flex: 1; min-width: 0; }
+.fi-name { color: var(--text); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-sub { color: var(--dim); font-size: 11px; margin-top: 2px; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fi .switch { width: 34px; height: 19px; }
+.fi .switch i::after { width: 13px; height: 13px; }
+.fi .switch input:checked + i::after { transform: translateX(15px); }
+
+/* 法术名 + 法力输入 */
+.mana-box { display: flex; align-items: center; gap: 5px; flex: none; }
+.mana-box .mana-label { color: var(--dim); font-size: 11px; }
+.mana-input { width: 76px; background: var(--bg-elev); border: 1px solid var(--border);
+  border-radius: 7px; color: var(--text-body); padding: 7px 9px; font: inherit; font-size: 14px;
+  text-align: center; }
+.mana-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.mana-input.changed { color: var(--accent); font-weight: 600; }
+
+/* 附魔卡片 */
+.enc-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.enc-card.on { border-color: rgba(224,180,92,.45); background: rgba(224,180,92,.05); }
+.enc-head { display: flex; align-items: center; gap: 8px; }
+.enc-name { flex: 1; min-width: 0; color: var(--text); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-card.on .enc-name { color: var(--accent); }
+.enc-summary { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-edit-btn { flex: none; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none;
+  z-index: 50; align-items: center; justify-content: center; }
+.modal-mask.show { display: flex; }
+.modal { width: 480px; max-width: 94vw; background: var(--bg-elev); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px 20px; }
+.modal h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
+.modal .m-sub { color: var(--dim); font-size: 12px; margin-bottom: 14px; }
+.m-field { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+.m-field label { color: var(--dim); font-size: 12px; }
+.m-select, .m-input { width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text-body); padding: 8px 10px; font: inherit; font-size: 13px; }
+.m-select:focus, .m-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.m-foot { display: flex; justify-content: space-between; margin-top: 16px; gap: 8px; }
+.m-note { color: var(--dim); font-size: 11px; margin-top: 10px; line-height: 1.5; }
+
+/* 快速开关卡片行 */
+.tg-row { display: flex; align-items: flex-start; gap: 14px; padding: 4px 0; }
+.tg-main { flex: 1; }
+.tg-name { color: var(--text); font-weight: 600; font-size: 13px; }
+.tg-desc { color: var(--dim); font-size: 12px; margin-top: 3px; line-height: 1.6; }
+.tg-sub { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-body); }
+
+/* 滑块 */
+.slider-row { display: flex; align-items: center; gap: 14px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { min-width: 40px; text-align: center; color: var(--accent); font-weight: 600; }
+
+/* 底栏 */
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 10px 18px; background: #191d25; border-top: 1px solid var(--border);
+  position: sticky; bottom: 0; }
+.status { color: var(--dim); font-size: 12px; }
+.footer-actions { display: flex; gap: 8px; }
+
+/* toast */
+.toast { position: fixed; left: 50%; bottom: 70px; transform: translate(-50%, 12px);
+  background: #232833; border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 18px; color: var(--text-body); font-size: 13px; opacity: 0;
+  pointer-events: none; transition: .2s; z-index: 99; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.mono { font-family: Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div>
+      <div class="brand-title">磁石战士 Mod 编辑器</div>
+      <div class="brand-sub">Astral Ascent · 数据 Mod · <span style="color:var(--warn)">UI 原型（静态演示，未接逻辑）</span></div>
+    </div>
+    <div style="flex:1"></div>
+    <span class="badge warn">演示数据 · 真实数值子集</span>
+  </header>
+
+  <div class="body">
+    <nav class="sidenav">
+      <button class="nav-item active" data-view="toggles">快速开关</button>
+      <button class="nav-item" data-view="weapons">武器解锁</button>
+      <button class="nav-item" data-view="spells">法术调整</button>
+      <button class="nav-item" data-view="rooms">房间管理</button>
+      <button class="nav-item" data-view="enchants">附魔编辑</button>
+      <button class="nav-item" data-view="catalysts">出门催化</button>
+      <button class="nav-item" data-view="values">数值调整</button>
+      <div class="nav-spacer"></div>
+      <div class="nav-note">原型 v2 · 仅约定呈现</div>
+    </nav>
+
+    <main class="content">
+
+      <!-- ════════ 1. 快速开关 ════════ -->
+      <section class="view active" id="view-toggles">
+        <div class="card">
+          <div class="card-head"><h2>法术排名显示</h2>
+            <label class="switch"><input type="checkbox" id="tgRank"><i></i></label>
+          </div>
+          <p class="card-desc">给全部 <b>202</b> 个法术名追加品阶颜色标注（T1 / T2 / T3 / NO），如「火焰雨（T3）」。
+          纯文本显示改动，不影响任何数值与行为。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>快乐钥匙日食房</h2>
+            <label class="switch"><input type="checkbox" id="tgHappyKey"><i></i></label>
+          </div>
+          <p class="card-desc">重排战斗房波次字母序列并调整连段权重（31 处），战斗中出现更多连段组合。
+          唯一开关，不做细分自定义。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>灵剑增强</h2>
+            <label class="switch"><input type="checkbox" id="tgSword"><i></i></label>
+          </div>
+          <p class="card-desc">灵剑命中时视为<b>法术命中</b>，可触发法术相关特效、词条与装备效果。</p>
+          <div class="tg-sub">
+            <input type="checkbox" id="tgSwordCircle">
+            <label for="tgSwordCircle">包含灵剑圈（灵剑旋风命中也算作法术命中）</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>毒液伤害</h2>
+            <div style="display:flex;align-items:center;gap:10px">
+              <input class="num-input" type="number" id="tgVenom" value="32" data-orig="4">
+              <button class="link sm danger" onclick="resetNum('tgVenom',4)">恢复原版</button>
+            </div>
+          </div>
+          <p class="card-desc">毒液持续伤害每次跳动数值。原版 <b class="mono">4</b>，原 Mod 为 8 倍 <b class="mono">32</b>。</p>
+        </div>
+      </section>
+
+      <!-- ════════ 2. 武器解锁 ════════ -->
+      <section class="view" id="view-weapons">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>打开开关 = 该武器被动的解锁门槛改为 1（开局即可解锁）；关闭 = 恢复原版门槛。
+            共 <b>66</b> 项武器被动。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="weaponSearch" placeholder="搜索：被动名（如 临别馈赠）…">
+            <span class="counter" id="weaponCounter"></span>
+            <button class="btn sm ghost" id="weaponUnlockAll">全部解锁</button>
+            <button class="btn sm ghost" id="weaponResetAll">全部还原</button>
+          </div>
+          <div class="form-grid" id="weaponGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 3. 法术调整 ════════ -->
+      <section class="view" id="view-spells">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>每项前可直接修改<b>法力消耗</b>，默认为原版值；改动过的项会<b>金色高亮</b>。
+            恢复：把数值改回原版即可自动还原。共 <b>203</b> 个法术。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="spellSearch" placeholder="搜索：法术名 / 编号（如 火焰雨、57）…">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="spellOnlyMod">只看已修改
+            </label>
+            <span class="counter" id="spellCounter"></span>
+            <button class="btn sm ghost" id="spellResetAll">全部还原</button>
+          </div>
+          <div class="form-grid wide" id="spellGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 4. 房间管理 ════════ -->
+      <section class="view" id="view-rooms">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>仅列出<b>常规随机出现</b>的房间类型。「不再出现」= 权重设为 0；也可直接改权重数值。
+            Boss 房、序章、商店等<b>流程固定</b>的特殊房间不在此列（改动会破坏流程，故不提供）。
+          </p>
+          <div class="toolbar">
+            <span class="counter" id="roomCounter"></span>
+            <button class="btn sm ghost" id="roomResetAll">全部还原</button>
+          </div>
+          <div class="form-grid" id="roomGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 5. 附魔编辑 ════════ -->
+      <section class="view" id="view-enchants">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>每条附魔 = <b>触发时机 + 触发概率 + 效果 + 效果值</b>。点「编辑」在弹窗中调整，
+            保存后卡片高亮；「恢复原版」一键还原。原 Mod「诅咒附魔变附加毒液」等价于行
+            <b class="mono">231</b> / <b class="mono">232</b> 的修改（已预置演示）。共 <b>174</b> 条。
+          </p>
+          <div class="toolbar">
+            <input class="search-input" id="encSearch" placeholder="搜索：名称 / 效果（如 毒液、灼烧）…">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="encOnlyMod">只看已修改
+            </label>
+            <span class="counter" id="encCounter"></span>
+          </div>
+          <div class="form-grid wide" id="encGrid"></div>
+          <p class="hint" style="margin-top:10px">
+            注：附魔名称由「品质 · 元素 · 效果」组合显示（数据表中无独立名称列，行号用于区分同名条目）；
+            「~」开头的概率为引擎内命名档位（很低/低/中/高）的估算值，正式版将按实测解析回填精确值。
+          </p>
+        </div>
+      </section>
+
+      <!-- ════════ 6. 出门催化 ════════ -->
+      <section class="view" id="view-catalysts">
+        <div class="card">
+          <p class="hint">
+            <b>用法：</b>勾选后该催化的<b>解锁等级全部压到 1</b>（即出门即可选，效果数值保持原版）；
+            不勾选 = 保持原版。「灵体伙伴」勾选后可额外设置出门数量。
+          </p>
+          <div class="toolbar">
+            <span class="counter" id="catCounter"></span>
+            <button class="btn sm ghost" id="catAll">全选</button>
+            <button class="btn sm ghost" id="catNone">清空</button>
+          </div>
+          <div class="form-grid" id="catGrid"></div>
+        </div>
+      </section>
+
+      <!-- ════════ 7. 数值调整 ════════ -->
+      <section class="view" id="view-values">
+        <div class="card">
+          <div class="card-head"><h2>植物商人（赐福 / 诅咒房）</h2></div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">赐福重掷次数</div>
+              <div class="tg-desc">每级可重掷赐福选项的次数。原版 <b class="mono">1</b>，原 Mod 为 <b class="mono">1000</b>（等效无限刷新）。</div>
+            </div>
+            <input class="num-input" type="number" id="valReroll" value="1" data-orig="1">
+            <button class="link sm danger" onclick="resetNum('valReroll',1)">恢复原版</button>
+          </div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">诅咒望远镜重掷次数</div>
+              <div class="tg-desc">重掷诅咒选项的次数。原版 <b class="mono">1</b>。</div>
+            </div>
+            <input class="num-input" type="number" id="valTeleReroll" value="1" data-orig="1">
+            <button class="link sm danger" onclick="resetNum('valTeleReroll',1)">恢复原版</button>
+          </div>
+          <div class="tg-row">
+            <div class="tg-main">
+              <div class="tg-name">遗物槽位（光环数量）</div>
+              <div class="tg-desc">植物商人「更多力量！」每级提升的遗物（光环）槽位上限。原版 <b class="mono">1</b>，原 Mod「八光环」为 <b class="mono">2</b>。</div>
+            </div>
+          </div>
+          <div class="slider-row" style="padding:4px 0">
+            <input type="range" id="valRelic" min="1" max="8" step="1" value="1" data-orig="1">
+            <span class="slider-val" id="valRelicShow">1</span>
+            <button class="link sm danger" onclick="resetSlider('valRelic',1)">恢复原版</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span class="status" id="statusText">原型演示 · 共 0 处修改</span>
+    <div class="footer-actions">
+      <button class="btn ghost" id="btnResetAll">恢复全部默认</button>
+      <button class="btn primary" id="btnApply">应用修改</button>
+    </div>
+  </footer>
+
+  <!-- 附魔编辑弹窗 -->
+  <div class="modal-mask" id="encModalMask">
+    <div class="modal">
+      <h3 id="encModalTitle">附魔编辑</h3>
+      <div class="m-sub" id="encModalSub"></div>
+      <div class="m-field"><label>触发时机</label>
+        <select class="m-select" id="mTrigger">
+          <option value="modTrigger_onHit">命中时</option>
+          <option value="modTrigger_onLaunch">施放时</option>
+        </select>
+      </div>
+      <div class="m-field"><label>触发概率</label>
+        <select class="m-select" id="mCond"></select>
+      </div>
+      <div class="m-field"><label>效果</label>
+        <select class="m-select" id="mEffect"></select>
+      </div>
+      <div class="m-field"><label>效果值</label>
+        <input class="m-input" id="mValue" spellcheck="false">
+      </div>
+      <p class="m-note">效果值含义随效果而定：状态类为「层数」，伤害类为「百分比」（如 20%）。原值显示在下方备注中。</p>
+      <div class="m-foot">
+        <button class="btn ghost" id="mReset">恢复原版</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="mCancel">取消</button>
+        <button class="btn primary" id="mSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ════════ 演示数据（游戏当前版本真实数值子集） ════════ */
+const DATA = {"spells":[{"id":30,"name":"火球","mana":1,"desc":"投掷出数个火球"},{"id":31,"name":"球形闪电","mana":1,"desc":"向前发出一枚射弹，对最近的敌人施放闪电打击。"},{"id":32,"name":"灵气剑","mana":2,"desc":"召唤一把{effect_spiritSword}"},{"id":33,"name":"魔法龙卷","mana":2,"desc":"向前释放一股小龙卷风。"},{"id":34,"name":"浮动球体","mana":1,"desc":"召唤多个球体环绕施术者，接触到敌人时爆炸。"},{"id":35,"name":"流星","mana":1,"desc":"投掷一颗可回收的流星，一旦流星回到角色身上，标记就会爆炸。"},{"id":36,"name":"毁灭球体","mana":2,"desc":"召唤两个可穿透敌人的环绕球体。"},{"id":37,"name":"冰冷尖刺","mana":2,"desc":"召唤冰刺，向前移动，穿透敌人。"},{"id":38,"name":"冰钉投掷物","mana":1,"desc":"向前投掷几根冰钉，并穿刺敌人。"},{"id":39,"name":"冰霜碎片","mana":1,"desc":"在空气中凝结冰碎片，指挥它们向前穿刺，接触到地面就发生爆炸。"},{"id":40,"name":"水之庇护","mana":2,"desc":"召唤水球，施术者攻击时逐个发射。"},{"id":41,"name":"黑暗爆发","mana":3,"desc":"召唤触手贯穿敌人，并在远处爆炸。"},{"id":42,"name":"光电散体","mana":1,"desc":"召唤可以在墙壁上弹跳并穿透敌人的电球。"},{"id":43,"name":"碎裂之星","mana":1,"desc":"召唤汇聚后爆炸的冰刺。"},{"id":44,"name":"岩浆彗星","mana":2,"desc":"召唤数颗彗星飞向最近的敌人。"},{"id":45,"name":"KI爆炸","mana":1,"desc":"发射能量射线穿透敌人。"},{"id":46,"name":"暗黑迸发","mana":2,"desc":"在英雄周围制造巨大的爆炸。"},{"id":47,"name":"审判之剑","mana":3,"desc":"召唤一把落在地上的巨剑，在撞击时产生爆炸并造成巨大的伤害。"},{"id":48,"name":"光灼","mana":2,"desc":"召唤光剑，吸附至最近的敌人并爆炸。"},{"id":49,"name":"活力水","mana":1,"desc":"召唤一个弹跳的水球穿透敌人。"},{"id":50,"name":"等离子传送门","mana":2,"desc":"召唤传送门发射激光束穿透敌人。"},{"id":51,"name":"链条穿刺","mana":1,"desc":"召唤锁链，沿途造成伤害。"},{"id":52,"name":"流星剑","mana":2,"desc":"在空中召唤多把利剑，落向地面并在撞击时爆炸。"},{"id":53,"name":"巨风斩击","mana":2,"desc":"召唤一个龙卷风，在玩家周围进行多次斩击。"},{"id":54,"name":"世界末日","mana":2,"desc":"在英雄面前扔出一个巨大的火球。"},{"id":55,"name":"爆炸前线","mana":2,"desc":"向英雄前方扇形范围丢出多枚爆炸射弹。"},{"id":56,"name":"燃烧波","mana":3,"desc":"放出冲向敌人的火焰波浪。"},{"id":57,"name":"火焰雨","mana":2,"desc":"在空中召唤爆炸性射弹。"},{"id":58,"name":"冷钢剑","mana":3,"desc":"在英雄上方召唤一把剑。它将在撞击时产生爆炸，并释放出一排冰刺。"},{"id":59,"name":"冷冻针","mana":2,"desc":"呈扇形向四周发射数枚冰弹。"},{"id":60,"name":"冰霜地雷","mana":2,"desc":"召唤数个冰霜痕迹，当附近有敌人时会爆炸。"},{"id":61,"name":"光电汹涌","mana":3,"desc":"在英雄周围召唤闪电柱。"},{"id":62,"name":"审判之眼","mana":2,"desc":"召唤一个球体，其向前移动时会释放闪电。"},{"id":63,"name":"水银","mana":2,"desc":"发射具有回旋镖效果的闪电球。"},{"id":64,"name":"腐蚀飓风","mana":3,"desc":"从深渊中召唤飓风，放出追踪弹丸。"},{"id":65,"name":"剧毒漩涡","mana":2,"desc":"召唤一股由毒气构成的飓风。"},{"id":66,"name":"恶性爆炸","mana":2,"desc":"召唤一枚不稳定射弹，以十字范围爆炸。"},{"id":87,"name":"金牛座双重斩","mana":2,"desc":"{zodiacs_taurus}的独特力量，向身体两侧放出波浪斩。"},{"id":88,"name":"摩羯座流星雨","mana":2,"desc":"{zodiacs_capricorn}的得意技，从天空召唤流星。"},{"id":89,"name":"处女座光剑","mana":2,"desc":"{zodiacs_virgo}的得意技：召唤一个周期性释放光剑的球体。"},{"id":90,"name":"射手座环刃","mana":2,"desc":"{zodiacs_sagittarius}的独特力量。向前发射3把环刃。"},{"id":91,"name":"天秤座之光","mana":2,"desc":"{zodiacs_libra}的独特力量。发射一个跟踪光球，撞击时爆炸。"},{"id":92,"name":"水瓶座激流","mana":2,"desc":"{zodiacs_aquarius}的独特力量。连续召唤多枚水弹，撞击时爆炸。"},{"id":93,"name":"天蝎座三叉戟","mana":2,"desc":"{zodiacs_scorpio}的独特力量。召唤一把三叉戟从天而降，落地时爆炸。"},{"id":94,"name":"双鱼座克隆体","mana":2,"desc":"{zodiacs_pisces}的得意技，召唤数个冰分身，并一段时间后爆炸。"},{"id":95,"name":"狮子座飞斧斩","mana":2,"desc":"{zodiacs_leo}的独特力量。向最近的敌人丢出一把飞斧。"},{"id":96,"name":"白羊座火焰路径","mana":2,"desc":"{zodiacs_aries}的独特力量。产生火焰路径，附近有敌人时爆炸。"},{"id":97,"name":"巨蟹座海啸","mana":2,"desc":"{zodiacs_cancer}的独特力量。在两侧分别产生1股旋风。"},{"id":98,"name":"双子座旋风","mana":2,"desc":"{zodiacs_gemini}的独特力量。其镰刀落向附近敌人，然后飞回英雄处。"},{"id":100,"name":"N°438巨型飞镖","mana":2,"desc":"投掷一把具有回旋效果的巨型手里剑。"},{"id":101,"name":"N°017轰炸","mana":1,"desc":"往下扔炸弹。当它触地时会爆炸。"},{"id":102,"name":"N°249匕首旋风","mana":2,"desc":"向前高速旋转产生迅捷的匕首攻击。"},{"id":103,"name":"N°888致命冲刺","mana":1,"desc":"\[{effect_dodge}]向前冲刺，并斩击路径上的敌人。"},{"id":104,"name":"N°009空灵之刀","mana":1,"desc":"召唤3把空灵之刀掷向最近的敌人。"},{"id":105,"name":"N°086闪电之速","mana":2,"desc":"\[{effect_dodge}]以对角线冲刺穿过敌人，然后重击地面。"},{"id":106,"name":"N°012电刀","mana":2,"desc":"以扇形范围向地面投掷飞刀，在短时间内造成持续伤害。"},{"id":107,"name":"N°840克隆体","mana":1,"desc":"\[{effect_dodge}]向后跳跃，在原地留下一个克隆体，短时间后爆炸。"},{"id":108,"name":"N°675月之弓","mana":2,"desc":"\[{effect_dodge}]跳跃并产生一道巨大的冲击波穿透敌人。"},{"id":109,"name":"N°005星座之粉","mana":2,"desc":"\[{effect_dodge}]向前冲刺，在路径上留下灰尘，短时间后点燃。"},{"id":110,"name":"N°055盲点袭击","mana":2,"desc":"\[{effect_dodge}]传送到最近的敌人背后，发动旋风打击。"},{"id":111,"name":"N°538星群","mana":2,"desc":"一次性投掷多把巨型手里剑。"},{"id":112,"name":"N°102闪光步","mana":2,"desc":"\[{effect_dodge}]以极快的速度冲刺穿过敌人，同时斩击周围的一切。"},{"id":113,"name":"N°092渔夫之死","mana":1,"desc":"发射多个钩子，钩住并拉近敌人。"},{"id":114,"name":"N°206纸质炸弹","mana":2,"desc":"发射多把匕首，刺向敌人后爆炸。"},{"id":115,"name":"N°303心理陷阱","mana":2,"desc":"召唤多个近距离的感应地雷。"},{"id":116,"name":"N°246无尽打击","mana":2,"desc":"在自己周围放出连续斩击。"},{"id":117,"name":"N°333刀片风暴","mana":2,"desc":"跳跃并在空中释放一连串破空斩。"},{"id":118,"name":"N°707横切","mana":3,"desc":"蓄力后释放十字形强力斩击。"},{"id":119,"name":"N°686隐藏式短刀","mana":2,"desc":"召唤多把匕首，英雄攻击时逐个掷出。"},{"id":120,"name":"N°501 舞刀","mana":2,"desc":"召唤多把匕首，四处旋转。"},{"id":121,"name":"N°514 全知","mana":2,"desc":"在敌人身后创造分身，残忍地刺伤他们。"},{"id":122,"name":"N°518 致命几何","mana":2,"desc":"发射匕首，一段时间后会返回。"},{"id":123,"name":"N°539 自由战士","mana":2,"desc":"\[{effect_dodge}] 向前闪避，然后创建一个克隆体，该克隆体会攻击一小会儿，然后再回来。"},{"id":124,"name":"N°567 现实扭曲","mana":3,"desc":"发动一次强大的攻击，一旦释放，将吸引敌人并对其造成伤害。"},{"id":125,"name":"N°360 死亡莲华","mana":2,"desc":"在空中旋转，同时向四面八方释放出风暴般的匕首。"},{"id":126,"name":"N°1000 千刀斩","mana":3,"desc":"向前投掷两把旋转的刀刃，在飞行中造成快速伤害后回旋返回。"},{"id":130,"name":"雷霆之拳","mana":2,"desc":"我以雷霆攻击3名最近的坏人。"},{"id":131,"name":"地翻拳","mana":2,"desc":"\[{effect_dodge}]我向地面俯冲，撞击地面后产生爆炸，造成超高伤害。"},{"id":132,"name":"怒火冲击","mana":2,"desc":"\[{effect_dodge}]我发动一记强力重击，穿透路径上的所有坏人。不用谢哦。"},{"id":133,"name":"能量炮弹","mana":1,"desc":"我向地面发射3枚射弹。撞击后产生能量柱，造成强力伤害。"},{"id":134,"name":"火焰拳","mana":1,"desc":"我蓄力后释放一记强力火焰重击，在锥形范围内造成伤害（就像冰淇淋）。"},{"id":135,"name":"升龙旋风拳","mana":1,"desc":"我的上勾拳相当厉害，能召唤旋风穿过坏人。"},{"id":136,"name":"无影脚","mana":2,"desc":"我向前发动2次强力踢击并穿透坏人。"},{"id":137,"name":"无情的愤怒","mana":2,"desc":"我发动一阵疾风骤雨般的快速连打，攻击路径上的所有坏人。"},{"id":138,"name":"援助之拳","mana":3,"desc":"我在两侧召唤2个石拳（！），对坏人造成大量伤害并将其击退。"},{"id":139,"name":"火焰穿行","mana":1,"desc":"\[{effect_dodge}]我冲刺穿过坏人并将其点燃。"},{"id":140,"name":"火龙拳","mana":1,"desc":"我沿直线发出一枚火焰射弹……无聊吗？当然不！因为它还会穿透敌人。"},{"id":141,"name":"双龙勾拳","mana":2,"desc":"\[{effect_dodge}] 我连续打出两记超帅的上勾拳，召唤飞龙升空。"},{"id":142,"name":"闪电之舞","mana":2,"desc":"我变为一阵旋风，飞向空中并猛踢敌人。一口气清场吧！"},{"id":143,"name":"虚空拳","mana":1,"desc":"我丢出一个能量炸弹，扔向最近的敌人。砰！炸你个稀巴烂！"},{"id":144,"name":"双龙拳","mana":3,"desc":"我蓄力后释放强力激流，穿透路径上的每个敌人。行云流水。"},{"id":145,"name":"火热击打","mana":2,"desc":"我一拳砸向地面，向两侧释放多道火焰射线！还有谁！"},{"id":146,"name":"终极光束","mana":2,"desc":"我跳向空中，然后沿对角线方向发出一道纯能量光束，洞穿一切。滋！滋！砰！"},{"id":147,"name":"虎之迂回","mana":2,"desc":"我跳跃并同时进行回旋踢，对周围造成大量伤害。"},{"id":148,"name":"哈多肯？？？","mana":1,"desc":"我丢出一个缓慢但超级猛烈的火球，接触时爆炸。"},{"id":149,"name":"肮脏手段","mana":2,"desc":"\[{effect_dodge}]我跳跃并滞空，同时释放分身踢向最近的敌人。我在空中的样子太帅啦！"},{"id":150,"name":"震地一踢","mana":2,"desc":"来自天空的强力一踢，在地面上形成了熔岩般炽热的岩石。史诗般的场景。"},{"id":151,"name":"暂停！","mana":2,"desc":"我创造了一种光环。如果里面有坏人，它就会召唤克隆人来干脏活。每个人都需要偶尔休息一下。"},{"id":152,"name":"未知的飞行坏人","mana":2,"desc":"我从坏人的身下创造破地而出的巨大石拳。不管他们喜欢与否，这些玩意都会飞。"},{"id":153,"name":"爆炸性拥抱","mana":3,"desc":"我的体内充满能量，把所有的坏人都拉到我身上，然后……轰隆隆！"},{"id":154,"name":"死亡之石","mana":2,"desc":"我做了一块非常大的石头，然后打碎它。另一边的坏蛋会受到大量伤害。虽然很痛，但很值得。"},{"id":155,"name":"陨坑制造者","mana":2,"desc":"我召唤出三颗巨大的陨石，然后把它们猛地甩向倒霉的敌人。特殊快递！"},{"id":156,"name":"麒麟彗星！","mana":3,"desc":"我跃向天空，然后猛然砸向地面引发爆炸！注意啦！"},{"id":160,"name":"发光羽毛","mana":1,"desc":"将一把羽毛向前投掷，刺穿敌人。原始的小技巧。"},{"id":161,"name":"羽雾","mana":2,"desc":"跳跃，并张开双翼，然后像雨点般向下投射。经典的空中战术。"},{"id":162,"name":"箭墙","mana":2,"desc":"用弓向前发射一排箭矢。经典围攻手段。"},{"id":163,"name":"古老之石","mana":2,"desc":"召唤多块石头从天而降。典型反围攻手段。"},{"id":164,"name":"致命连接","mana":2,"desc":"宝石之间致命的能量连接。炼金术战争的产物。"},{"id":165,"name":"华丽攀登","mana":2,"desc":"跳跃并向四周发出射弹。致命舞步。"},{"id":166,"name":"棱镜光束","mana":2,"desc":"向前发射激光的能量球。现代科学力量。"},{"id":167,"name":"蓝铜猎鹰","mana":1,"desc":"两只猛禽袭击敌人后回到主人身边。就像过去一样。"},{"id":168,"name":"翡翠弓","mana":2,"desc":"一种发射漩涡流的弓，召唤弹丸悬停在最近的敌人身上。战斗使它进化。"},{"id":169,"name":"红宝石矛","mana":2,"desc":"\[{effect_dodge}]一把可刺穿万物的矛，无人能挡。神话般的招式。"},{"id":170,"name":"黄玉剑","mana":2,"desc":"\[{effect_dodge}]巨剑向前一跃，在地面上造成巨大冲击。传奇之物。"},{"id":171,"name":"恒星辐射","mana":2,"desc":"跳跃并向前方和地面释放纯能量光束。历经数世纪的战争成果。"},{"id":172,"name":"红宝石长矛-军团","mana":1,"desc":"召唤多支长矛前行，途中攻击敌人。我们的军团重获新生。"},{"id":173,"name":"红宝石长矛-蜂群","mana":2,"desc":"召唤多支长矛前行，贯穿敌人。释放原始力量。"},{"id":174,"name":"黄玉剑-猛攻","mana":2,"desc":"召唤一把旋转的巨剑，向四面八方发出剑气。神话中的武器，古老的战斗技能。"},{"id":175,"name":"黄玉剑-守护者","mana":1,"desc":"召唤一把巨剑，当英雄进攻时它也会进攻。原始的活武器。"},{"id":176,"name":"紫锂辉石大镰刀","mana":2,"desc":"一把不停旋转斩击的镰刀。这把武器是为了唤起传说中的死神寓言。"},{"id":177,"name":"紫锂辉石大镰刀-灾难","mana":3,"desc":"召唤一把镰刀，沿对角线发动斩击。专杀暴君。"},{"id":178,"name":"蓝铜猎鹰-穿刺","mana":2,"desc":"召唤一把剑，释放一连串打击，最后发射一束纯能量。刀剑精通。"},{"id":179,"name":"蓝铜猎鹰-圆盘","mana":3,"desc":"召唤一把剑并跳跃，随后旋转并斩击，最后向前发出一枚圆盘射弹。精确而致命。"},{"id":180,"name":"红宝石长矛-主导","mana":3,"desc":"制造一支巨大的长矛，刺穿行进途中的敌人。"},{"id":181,"name":"黄玉剑 - 堕落","mana":2,"desc":"召唤剑雨斜落在地上。"},{"id":182,"name":"蓝铜猎鹰-轮盘","mana":2,"desc":"投掷一把强大的剑，将被击中的敌人推到空中。"},{"id":183,"name":"毁灭之柱","mana":2,"desc":"创建一个雕塑，在爆炸前将敌人拉进来。"},{"id":184,"name":"卡里布德斯 & 斯库拉","mana":3,"desc":"跳起来，制造第二张弓，同时射出两支箭。当它们相撞时，箭就会爆炸。"},{"id":185,"name":"昆赛特之镰 - 地裂","mana":2,"desc":"跳起后斜向投掷一把旋转的镰刀，震荡波随之席卷地面。"},{"id":186,"name":"华丽圆舞曲","mana":3,"desc":"飞向空中，然后向四面八方释放出羽毛风暴。"},{"id":190,"name":"吸收击打","mana":1,"desc":"向前发出一枚射弹，命中敌人或者墙壁时爆炸。（聪明）"},{"id":191,"name":"能量凝聚","mana":3,"desc":"向后跳跃时蓄力并释放爆炸球。（简单）"},{"id":192,"name":"爆破眼炮塔","mana":1,"desc":"制造一个眼睛形状的炮塔，向敌人发射激光。"},{"id":193,"name":"魔法弓炮塔","mana":1,"desc":"创建一个立式炮塔，向敌人发射能量投射物。"},{"id":194,"name":"喷发","mana":2,"desc":"\[{effect_dodge}]投掷多枚手雷，同时向后移动。（需要练习）"},{"id":195,"name":"谋杀","mana":2,"desc":"\[{effect_dodge}]跳跃，然后瞄准地面向多个方向射击。（不好看，但……）"},{"id":196,"name":"修剪","mana":2,"desc":"在空中释放多枚炸弹，短时间后引爆。（强力）"},{"id":197,"name":"箭","mana":3,"desc":"充能，然后释放出穿透敌人的强大光束。（大量）"},{"id":198,"name":"持久","mana":2,"desc":"近距离向两侧射击。（需要经常使用……）"},{"id":199,"name":"地心引力","mana":2,"desc":"向附近的敌人发射一个爆炸的球体。（优秀）"},{"id":200,"name":"星状呈现","mana":3,"desc":"一边移动跳跃，一边向四周射击。（凌乱）"},{"id":201,"name":"迅捷","mana":1,"desc":"多次射击最近的敌人。（枪弹上膛）"},{"id":202,"name":"苦难","mana":2,"desc":"召唤多架无人机快速射击附近的敌人。（齐射）"},{"id":203,"name":"敏捷","mana":2,"desc":"\[{effect_dodge}]高速冲刺，同时无人机向周围发射激光束。"},{"id":204,"name":"降雨","mana":2,"desc":"跳跃并向下齐射子弹。（华丽）"},{"id":205,"name":"月神","mana":2,"desc":"发射一个向下释放光束的球体。（不错）"},{"id":206,"name":"传真","mana":1,"desc":"发射一枚爆炸弹，将四散为多枚射弹。（烟花？）"},{"id":207,"name":"疾病","mana":2,"desc":"向任意方向发射数枚炸弹。(不是很靠谱)"},{"id":208,"name":"灼热","mana":2,"desc":"跳起来发出扇形弹幕。(预热…)"},{"id":209,"name":"弹射","mana":2,"desc":"发射一枚弹丸，弹射并穿透其路径上的敌人。（经典）"},{"id":210,"name":"机械空间","mana":2,"desc":"召唤一只机械蜘蛛，发射钟形爆炸火球。 （可怕）"},{"id":211,"name":"射孔","mana":2,"desc":"发射三道强力射线，穿过敌人。 （不精准，但有效）"},{"id":212,"name":"埃鲁卡","mana":3,"desc":"创建火箭发射器。它的射弹会寻找敌人并在接触时爆炸。 （灵感来自 36 世纪的武器）"},{"id":213,"name":"沉淀","mana":2,"desc":"创造一个飞行的无人机，并锁定它。从上面射击地面上的敌人。(安全)"},{"id":214,"name":"天启","mana":2,"desc":"投掷一个抓钩并在战场上方摆动，在下方投掷手榴弹。(必须承认，这很炸裂)"},{"id":215,"name":"死亡之吻","mana":2,"desc":"跳入空中，然后对下方的敌人释放地狱火。（很高兴认识你）"},{"id":216,"name":"无限之力","mana":2,"desc":"创造出一件可怕的武器，发射一波能量弹幕。（笨重难控）"},{"id":220,"name":"猫的优雅","mana":2,"desc":"\[{effect_dodge}] {heroes_yamat} 召唤猫的凶猛灵魂，向前冲刺并摧毁路上的一切。"},{"id":221,"name":"龙息","mana":2,"desc":"{heroes_yamat} 召唤出愤怒的龙魂，喷出灼热的火焰。"},{"id":222,"name":"驼鹿冲锋","mana":1,"desc":"{heroes_yamat} 召唤驼鹿的不屈灵魂，从地面召唤出一排冰刺。"},{"id":223,"name":"蝴蝶效应","mana":2,"desc":"{heroes_yamat} 召唤蝴蝶的迷人灵魂，在她面前释放出一连串爆炸性的飞蛾。"},{"id":224,"name":"盘旋风暴","mana":2,"desc":"{heroes_yamat} 在空中漂浮几秒钟，对她身下的敌人释放噼啪的能量。"},{"id":225,"name":"虚无","mana":2,"desc":"{heroes_yamat} 聚集一个巨大的毁灭性静电球，接触时会造成伤害。"},{"id":226,"name":"凤凰飞升","mana":2,"desc":"\[{effect_dodge}] {heroes_yamat} 召唤凤凰的不朽之灵，它从空中升起，然后俯冲至地面。"},{"id":227,"name":"暗影涌动","mana":2,"desc":"{heroes_yamat} 发射一股能量波，推开附近的敌人并立即用黑色柱子击飞他们。"},{"id":228,"name":"龙之傲骨","mana":3,"desc":"{heroes_yamat} 召唤巨龙的威严灵魂，发射一道强大的广域激光。"},{"id":229,"name":"暗影波","mana":1,"desc":"{heroes_yamat} 跃起并打出上勾拳，前方释放一弧多重黑暗能量刃。"},{"id":230,"name":"鸦杀","mana":2,"desc":"{heroes_yamat} 召唤孤鸦之魂精灵，唤起4只黑暗乌鸦冲向附近的敌人。"},{"id":231,"name":"禁忌之焰","mana":2,"desc":"{heroes_yamat} 发射一系列魔法火球，自动锁定目标并接触爆炸。"},{"id":232,"name":"轻蔑之舞","mana":2,"desc":"\[{effect_dodge}] {heroes_yamat} 手持双暗物质剑在空中旋转，着地时释放强大斩击波。"},{"id":233,"name":"棘手的存在","mana":3,"desc":"\[{effect_dodge}] {heroes_yamat} 召唤 4 条暗物质蛇并吸收它们以释放能量场。"},{"id":234,"name":"暗剑蠕动","mana":3,"desc":"{heroes_yamat} 向地面发射抛射物，召唤出暗色剑柱，从中心向两侧扩展。"},{"id":235,"name":"瞄准仇恨","mana":1,"desc":"{heroes_yamat} 向前发射一颗爆炸的黑暗球体。"},{"id":236,"name":"狂怒公牛","mana":2,"desc":"{heroes_yamat} 召唤公牛的狂暴之魂，向最近的敌人发射巨大的黑暗球体。"},{"id":237,"name":"星爆","mana":3,"desc":"{heroes_yamat} 在自己上方发射一颗能量球，释放出多波星体飞弹。"},{"id":238,"name":"蛇形打击","mana":1,"desc":"{heroes_yamat} 召唤蛇的蜿蜒之魂，召唤三条蛇去追击附近的敌人。"},{"id":239,"name":"疯狂捕食","mana":2,"desc":"{heroes_yamat} 召唤鲨鱼的贪婪之魂，召唤鲨鱼去追击附近的敌人。"},{"id":240,"name":"华丽羽饰","mana":3,"desc":"{heroes_yamat} 召唤孔雀的耐心之魂，短暂蓄力后释放出壮丽的能量。"},{"id":250,"name":"月刃","mana":1,"desc":"挥刀斩出一道新月状的能量波。最基础的招式。"},{"id":251,"name":"魂焰柱","mana":1,"desc":"向上挥剑，引导火焰化作巨大的火柱。“来玩火吧……”"},{"id":252,"name":"满月导弹","mana":2,"desc":"制造几颗能自动索敌的能量球。省力又省心。"},{"id":253,"name":"月刃：焦灼","mana":3,"desc":"引爆能量化作烈焰，再将其一分为二。虽然难控制，但效果拔群。"},{"id":254,"name":"风爪","mana":1,"desc":"旋转身体，将敌人强行拉向我的剑锋。听起来简单，做起来可不容易。"},{"id":255,"name":"原始本能","mana":1,"desc":"\[{effect_dodge}] 像狼一样凭借本能闪避，并在原地留下一个爆炸惊喜。别来惹我。"},{"id":256,"name":"野蛮重击","mana":2,"desc":"\[{effect_dodge}] 高高跃起，将剑的全部重量狠狠砸向敌人。我要把他们砸个粉碎。"},{"id":257,"name":"伤痕潜行","mana":2,"desc":"\[{effect_dodge}] 向前突刺，随后引爆能量。不想死的就让开。"},{"id":258,"name":"伤痕潜行：猎杀","mana":2,"desc":"\[{effect_dodge}] 全速移动，斩断视线内的一切。这可是一次性收割多个猎物的最佳选择。"},{"id":259,"name":"幻灵炸弹","mana":1,"desc":"将能量注入地面，踩上去就会引爆。经典的狩猎陷阱。"},{"id":260,"name":"能量枢纽","mana":1,"desc":"在周身制造旋转的五角形电能场。最好的防御就是进攻。"},{"id":261,"name":"芬里尔之魂：劈砍","mana":3,"desc":"召唤3把能量剑，旋转飞出后再像回旋镖一样飞回。谁说狼不能用爪子抓人？"},{"id":262,"name":"风爪：撕裂","mana":2,"desc":"\[{effect_dodge}] 后跳挥剑，投掷出能在敌人之间弹射的撕裂斩。超级有效。"},{"id":263,"name":"幻灵炸弹：斩击","mana":2,"desc":"发射一颗幻灵能量球，命中敌人后爆炸并分裂成多道斩击。既实用又有创意。"},{"id":264,"name":"野蛮重击：蚀","mana":3,"desc":"竭尽全力猛击地面，引爆一团不断扩大的火焰球。统统化为灰烬吧！"},{"id":265,"name":"芬里尔之魂：穿透","mana":3,"desc":"射出3支能量箭，穿透路径上的一切。势不可挡。"},{"id":266,"name":"月刃：虚空撕裂者","mana":3,"desc":"全力挥刀，斩断周围的一切，甚至连空间本身也不放过。"},{"id":267,"name":"幻灵炸弹：幻影","mana":2,"desc":"射出3支能量箭，穿透路径上的一切。势不可挡。"},{"id":268,"name":"灵魂球","mana":2,"desc":"全力挥刀，斩断周围的一切，甚至连空间本身也不放过。"},{"id":269,"name":"月刃：断界斩","mana":2,"desc":"\[{effect_dodge}] 向后跳跃并投掷一枚触地即爆的能量雷。他们毫无胜算。"},{"id":270,"name":"风爪：黑洞","mana":2,"desc":"横斩一刀，卷起能量旋风将敌人强行吸入中心。他们插翅难逃。"},{"id":271,"name":"漩涡咆哮","mana":2,"desc":"剑尖汇聚能量，化作风雷漩涡。想活命？祝你好运。"},{"id":272,"name":"冰川瀑流","mana":2,"desc":"平地拔起三根冰刺。小把戏罢了。"},{"id":273,"name":"烈焰突刺","mana":1,"desc":"向前突刺，甩出一道拖着烈焰尾迹的飞弹。易如反掌。"},{"id":274,"name":"狼群领袖","mana":2,"desc":"凝聚分身代我猎杀强敌。毕竟，想成大事还得“亲自”出马。"}],"weapons":[{"hero":"阿尔文","h":1,"w":1,"p":1,"name":"临别馈赠","unlock":1},{"hero":"阿尔文","h":1,"w":1,"p":2,"name":"滑翔之星","unlock":2},{"hero":"阿尔文","h":1,"w":1,"p":3,"name":"夜幕降临","unlock":3},{"hero":"阿尔文","h":1,"w":2,"p":1,"name":"光线","unlock":2},{"hero":"阿尔文","h":1,"w":2,"p":2,"name":"星火","unlock":15},{"hero":"阿尔文","h":1,"w":2,"p":3,"name":"/裁决斩","unlock":5},{"hero":"阿尔文","h":1,"w":3,"p":1,"name":"锁镰之怒","unlock":1},{"hero":"阿尔文","h":1,"w":3,"p":2,"name":"心魔","unlock":40},{"hero":"阿尔文","h":1,"w":3,"p":3,"name":"猎人X饿狼","unlock":75},{"hero":"阿尔文","h":1,"w":4,"p":1,"name":"充能飞刀。","unlock":8},{"hero":"阿尔文","h":1,"w":4,"p":2,"name":"三叉突袭","unlock":1},{"hero":"阿尔文","h":1,"w":4,"p":3,"name":"割裂风暴","unlock":30},{"hero":"凯莉","h":2,"w":1,"p":1,"name":"声波猛击","unlock":3},{"hero":"凯莉","h":2,"w":1,"p":2,"name":"过来吧你","unlock":3},{"hero":"凯莉","h":2,"w":1,"p":3,"name":"花的力量","unlock":100},{"hero":"凯莉","h":2,"w":2,"p":1,"name":"爆脾气","unlock":10},{"hero":"凯莉","h":2,"w":2,"p":2,"name":"博戈之杖","unlock":1},{"hero":"凯莉","h":2,"w":2,"p":3,"name":"磁性人格","unlock":1},{"hero":"凯莉","h":2,"w":3,"p":1,"name":"命中标记","unlock":500},{"hero":"凯莉","h":2,"w":3,"p":2,"name":"三刀流","unlock":3},{"hero":"凯莉","h":2,"w":3,"p":3,"name":"剑术杂耍","unlock":12},{"hero":"凯莉","h":2,"w":4,"p":1,"name":"致命鸡","unlock":1},{"hero":"凯莉","h":2,"w":4,"p":2,"name":"地震爆发","unlock":3},{"hero":"凯莉","h":2,"w":4,"p":3,"name":"彭-彭","unlock":100},{"hero":"亚马特","h":3,"w":1,"p":1,"name":"空中击打","unlock":1},{"hero":"亚马特","h":3,"w":1,"p":2,"name":"导电属性","unlock":2},{"hero":"亚马特","h":3,"w":1,"p":3,"name":"战场补给","unlock":1500},{"hero":"亚马特","h":3,"w":2,"p":1,"name":"召集兵力","unlock":40},{"hero":"亚马特","h":3,"w":2,"p":2,"name":"狼穴","unlock":3},{"hero":"亚马特","h":3,"w":2,"p":3,"name":"自动追踪长矛","unlock":45},{"hero":"亚马特","h":3,"w":3,"p":1,"name":"攻城者","unlock":2},{"hero":"亚马特","h":3,"w":3,"p":2,"name":"防御措施","unlock":50},{"hero":"亚马特","h":3,"w":3,"p":3,"name":"复仇之盾","unlock":12},{"hero":"亚马特","h":3,"w":4,"p":1,"name":"惊喜元素","unlock":500},{"hero":"亚马特","h":3,"w":4,"p":2,"name":"斩首一击","unlock":1},{"hero":"亚马特","h":3,"w":4,"p":3,"name":"电压冲撞","unlock":75},{"hero":"奥克塔夫","h":4,"w":1,"p":1,"name":"次环之力","unlock":50},{"hero":"奥克塔夫","h":4,"w":1,"p":2,"name":"伊奥科尔冲击","unlock":1},{"hero":"奥克塔夫","h":4,"w":1,"p":3,"name":"正午金光","unlock":100},{"hero":"奥克塔夫","h":4,"w":2,"p":1,"name":"死亡轰鸣","unlock":2},{"hero":"奥克塔夫","h":4,"w":2,"p":2,"name":"轨道终结","unlock":4},{"hero":"奥克塔夫","h":4,"w":2,"p":3,"name":"首要印记","unlock":4},{"hero":"奥克塔夫","h":4,"w":3,"p":1,"name":"塞科惩戒","unlock":2},{"hero":"奥克塔夫","h":4,"w":3,"p":2,"name":"悲惨边缘","unlock":10},{"hero":"奥克塔夫","h":4,"w":3,"p":3,"name":"吸血鬼之魂","unlock":3},{"hero":"奥克塔夫","h":4,"w":4,"p":1,"name":"暴风之击","unlock":75},{"hero":"奥克塔夫","h":4,"w":4,"p":2,"name":"驱逐冲击","unlock":1},{"hero":"奥克塔夫","h":4,"w":4,"p":3,"name":"力量增强","unlock":5},{"hero":"基兰","h":5,"w":1,"p":1,"name":"破界裂隙","unlock":1},{"hero":"基兰","h":5,"w":1,"p":2,"name":"灵魂升腾","unlock":2},{"hero":"基兰","h":5,"w":1,"p":3,"name":"黑曜龙","unlock":30},{"hero":"基兰","h":5,"w":2,"p":1,"name":"命定之死","unlock":2},{"hero":"基兰","h":5,"w":2,"p":2,"name":"裂隙屠戮者","unlock":3},{"hero":"基兰","h":5,"w":2,"p":3,"name":"战争艺术","unlock":100},{"hero":"基兰","h":5,"w":3,"p":1,"name":"游侠将军","unlock":1},{"hero":"基兰","h":5,"w":3,"p":2,"name":"流星齐射","unlock":75},{"hero":"基兰","h":5,"w":3,"p":3,"name":"音爆","unlock":4},{"hero":"基兰","h":5,"w":4,"p":1,"name":"爆炸封印","unlock":30},{"hero":"基兰","h":5,"w":4,"p":2,"name":"混沌冲击","unlock":45},{"hero":"基兰","h":5,"w":4,"p":3,"name":"辉煌棱镜","unlock":12},{"hero":"艾拉","h":6,"w":1,"p":1,"name":"完美一闪","unlock":8},{"hero":"艾拉","h":6,"w":1,"p":2,"name":"狂暴撕咬","unlock":5},{"hero":"艾拉","h":6,"w":1,"p":3,"name":"狂战利爪","unlock":2},{"hero":"艾拉","h":6,"w":2,"p":1,"name":"以太陨星","unlock":10},{"hero":"艾拉","h":6,"w":2,"p":2,"name":"魔力狂潮","unlock":25},{"hero":"艾拉","h":6,"w":2,"p":3,"name":"致命爆裂","unlock":2}],"catalysts":[{"ability":"bonus_quartz","name":"水晶的祝福"},{"ability":"introRoom_feather","name":"坠落的羽毛"},{"ability":"startBuff_lifestone","name":"乳光活力"},{"ability":"bonus_shards","name":"星之碎片"},{"ability":"onEnterRoom_heal","name":"冒险家的礼物"},{"ability":"statsPerLevel_damage","name":"进化成长"},{"ability":"startBuff_criticStones","name":"弱点搜寻"},{"ability":"criticalHit_damageBoost","name":"第六感"},{"ability":"onEnemyHit_enemyFullLife_damageBoost","name":"先发制人"},{"ability":"potion_improve","name":"神圣的露水"},{"ability":"startBuff_randomNPCSummon","name":"灵体伙伴"},{"ability":"itnerantMerchant_freeReroll","name":"贵宾卡"},{"ability":"bar_freeDrink","name":"最佳顾客"},{"ability":"bossChest_addKeys","name":"锁匠"},{"ability":"startSkill_npcSummon_ikki","name":"伊基的力量"},{"ability":"summonBarRate","name":"星座的象征"},{"ability":"startSkill_npcSummon_barbecue","name":"芭比Q的优雅"},{"ability":"onBossStart_absorbHit","name":"联结升温"},{"ability":"onEnterRoom_mana","name":"魔法共生"},{"ability":"startBuff_armor","name":"规模核心"},{"ability":"spell_maxLevelIncrease","name":"超越无限"},{"ability":"statsPerLevel_attackSpeed","name":"指数级速度"},{"ability":"auraUpgrader_uses","name":"星铸"},{"ability":"onMinibossDefeat_randomStone","name":"仙女座的记忆"}],"enchants":[{"row":1,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_addEffect_poison","value":1,"tier":1,"element":"poison"},{"row":2,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_burn","value":1,"tier":1,"element":"fire"},{"row":3,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_freeze","value":1,"tier":1,"element":"ice"},{"row":4,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_electrify","value":1,"tier":1,"element":"electric"},{"row":5,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_pacification","value":1,"tier":1,"element":"neutral"},{"row":6,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_vulnerability","value":1,"tier":1,"element":"neutral"},{"row":7,"trigger":"modTrigger_onHit","cond":"modCondition_chanceVeryLow","effect":"modEffect_lifesteal","value":10,"tier":1,"element":"neutral"},{"row":8,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"20%","tier":1,"element":"neutral"},{"row":9,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_addEffect_poison","value":1,"tier":1,"element":"poison"},{"row":10,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_poison","value":1,"tier":2,"element":"poison"},{"row":11,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_poison","value":1,"tier":3,"element":"poison"},{"row":12,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_poison","value":2,"tier":4,"element":"poison"},{"row":17,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_slime","value":1,"tier":1,"element":"poison"},{"row":18,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_slime","value":1,"tier":2,"element":"poison"},{"row":19,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_slime","value":1,"tier":3,"element":"poison"},{"row":20,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_slime","value":2,"tier":4,"element":"poison"},{"row":21,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_slime","value":5,"tier":3,"element":"poison"},{"row":23,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_sapling","value":2,"tier":1,"element":"poison"},{"row":24,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_sapling","value":4,"tier":2,"element":"poison"},{"row":25,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_sapling","value":6,"tier":3,"element":"poison"},{"row":26,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_sapling","value":10,"tier":4,"element":"poison"},{"row":27,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_sapling","value":1,"tier":3,"element":"poison"},{"row":28,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_sapling","value":2,"tier":4,"element":"poison"},{"row":29,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_meteor","value":1,"tier":1,"element":"poison"},{"row":30,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_meteor","value":2,"tier":2,"element":"poison"},{"row":31,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_meteor","value":3,"tier":3,"element":"poison"},{"row":32,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_meteor","value":5,"tier":4,"element":"poison"},{"row":33,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_meteor","value":1,"tier":4,"element":"poison"},{"row":34,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_toxicExplosion","value":1,"tier":1,"element":"poison"},{"row":35,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_toxicExplosion","value":1,"tier":2,"element":"poison"},{"row":36,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"20%","tier":1,"element":"neutral"},{"row":37,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_toxicExplosion","value":1,"tier":3,"element":"poison"},{"row":38,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_toxicExplosion","value":1,"tier":4,"element":"poison"},{"row":39,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_addEffect_burn","value":1,"tier":1,"element":"fire"},{"row":40,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_burn","value":1,"tier":2,"element":"fire"},{"row":41,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_burn","value":1,"tier":3,"element":"fire"},{"row":42,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_burn","value":2,"tier":4,"element":"fire"},{"row":43,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_ember","value":2,"tier":1,"element":"fire"},{"row":44,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_ember","value":2,"tier":2,"element":"fire"},{"row":45,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_ember","value":2,"tier":3,"element":"fire"},{"row":46,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_ember","value":2,"tier":4,"element":"fire"},{"row":52,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_ignition","value":1,"tier":1,"element":"fire"},{"row":53,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_ignition","value":1,"tier":2,"element":"fire"},{"row":54,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_ignition","value":1,"tier":3,"element":"fire"},{"row":55,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_wisp","value":1,"tier":2,"element":"fire"},{"row":56,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_wisp","value":2,"tier":3,"element":"fire"},{"row":57,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_wisp","value":3,"tier":4,"element":"fire"},{"row":58,"trigger":"modTrigger_onLaunch","cond":"modCondition_chanceLow","effect":"modEffect_playerBuff_fireShield","value":4,"tier":1,"element":"fire"},{"row":59,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance50","effect":"modEffect_playerBuff_fireShield","value":4,"tier":2,"element":"fire"},{"row":60,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_playerBuff_fireShield","value":4,"tier":3,"element":"fire"},{"row":61,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_addEffect_electrify","value":1,"tier":1,"element":"electric"},{"row":62,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_electrify","value":1,"tier":2,"element":"electric"},{"row":63,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_electrify","value":1,"tier":3,"element":"electric"},{"row":64,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_electrify","value":2,"tier":4,"element":"electric"},{"row":69,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_plasma","value":1,"tier":1,"element":"electric"},{"row":70,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_plasma","value":2,"tier":2,"element":"electric"},{"row":71,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_plasma","value":3,"tier":3,"element":"electric"},{"row":72,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_plasma","value":5,"tier":4,"element":"electric"},{"row":73,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_plasma","value":1,"tier":4,"element":"electric"},{"row":74,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_thunderOrb","value":1,"tier":1,"element":"electric"},{"row":75,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_thunderOrb","value":1,"tier":2,"element":"electric"},{"row":76,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_thunderOrb","value":1,"tier":3,"element":"electric"},{"row":79,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_thunderOrb","value":1,"tier":4,"element":"electric"},{"row":80,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_storm","value":1,"tier":2,"element":"electric"},{"row":81,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_storm","value":2,"tier":3,"element":"electric"},{"row":82,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_storm","value":3,"tier":4,"element":"electric"},{"row":83,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_thunderStrike","value":1,"tier":1,"element":"electric"},{"row":84,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_thunderStrike","value":1,"tier":2,"element":"electric"},{"row":85,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_thunderStrike","value":1,"tier":3,"element":"electric"},{"row":86,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_thunderStrike","value":1,"tier":4,"element":"electric"},{"row":87,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_thunderStrike","value":5,"tier":4,"element":"electric"},{"row":88,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_addEffect_freeze","value":1,"tier":1,"element":"ice"},{"row":89,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_freeze","value":1,"tier":2,"element":"ice"},{"row":90,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_freeze","value":1,"tier":3,"element":"ice"},{"row":91,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_freeze","value":2,"tier":4,"element":"ice"},{"row":96,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_snowFlake","value":1,"tier":1,"element":"ice"},{"row":97,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_snowFlake","value":2,"tier":2,"element":"ice"},{"row":98,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_snowFlake","value":3,"tier":3,"element":"ice"},{"row":99,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_snowFlake","value":5,"tier":4,"element":"ice"},{"row":102,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_iceIdol","value":1,"tier":1,"element":"ice"},{"row":103,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_iceIdol","value":1,"tier":2,"element":"ice"},{"row":104,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_iceIdol","value":1,"tier":3,"element":"ice"},{"row":106,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_iceIdol","value":1,"tier":4,"element":"ice"},{"row":107,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_stalactite","value":2,"tier":1,"element":"ice"},{"row":108,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_stalactite","value":3,"tier":2,"element":"ice"},{"row":109,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_stalactite","value":4,"tier":3,"element":"ice"},{"row":111,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_stalactite","value":6,"tier":4,"element":"ice"},{"row":113,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_iceSword","value":1,"tier":1,"element":"ice"},{"row":114,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_iceSword","value":1,"tier":2,"element":"ice"},{"row":115,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_iceSword","value":1,"tier":3,"element":"ice"},{"row":116,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_iceSword","value":1,"tier":4,"element":"ice"},{"row":117,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_iceSword","value":4,"tier":3,"element":"ice"},{"row":118,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_iceSword","value":6,"tier":4,"element":"ice"},{"row":119,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_pacification","value":1,"tier":1,"element":"neutral"},{"row":120,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_pacification","value":1,"tier":2,"element":"neutral"},{"row":121,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_pacification","value":1,"tier":3,"element":"neutral"},{"row":122,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_pacification","value":2,"tier":4,"element":"neutral"},{"row":123,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_pacificationWave","value":3,"tier":2,"element":"neutral"},{"row":124,"trigger":"modTrigger_onHit","cond":"modCondition_chanceMedium","effect":"modEffect_addEffect_vulnerability","value":1,"tier":1,"element":"neutral"},{"row":125,"trigger":"modTrigger_onHit","cond":"modCondition_chanceHigh","effect":"modEffect_addEffect_vulnerability","value":1,"tier":2,"element":"neutral"},{"row":126,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_vulnerability","value":1,"tier":3,"element":"neutral"},{"row":127,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_vulnerability","value":2,"tier":4,"element":"neutral"},{"row":128,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_vulnerabilityWave","value":3,"tier":2,"element":"neutral"},{"row":129,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_lifesteal","value":2,"tier":2,"element":"neutral"},{"row":130,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_lifesteal","value":2,"tier":3,"element":"neutral"},{"row":132,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_lifesteal","value":5,"tier":2,"element":"neutral"},{"row":133,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_lifesteal","value":10,"tier":3,"element":"neutral"},{"row":134,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_lifesteal","value":20,"tier":4,"element":"neutral"},{"row":138,"trigger":"modTrigger_onHit","cond":"modCondition_chance10","effect":"modEffect_manaSteal","value":1,"tier":2,"element":"neutral"},{"row":139,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_manaSteal","value":1,"tier":3,"element":"neutral"},{"row":140,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_manaSteal","value":1,"tier":4,"element":"neutral"},{"row":141,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_addEffect_targetting","value":1,"tier":1,"element":"neutral"},{"row":142,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_addEffect_targetting","value":3,"tier":2,"element":"neutral"},{"row":143,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_addEffect_targetting","value":5,"tier":3,"element":"neutral"},{"row":144,"trigger":"modTrigger_onHit","cond":"modCondition_chance10","effect":"modEffect_critical","value":1,"tier":1,"element":"neutral"},{"row":145,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_critical","value":1,"tier":2,"element":"neutral"},{"row":146,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_critical","value":1,"tier":3,"element":"neutral"},{"row":147,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_critical","value":1,"tier":4,"element":"neutral"},{"row":151,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_castMissile","value":2,"tier":1,"element":"neutral"},{"row":152,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_castMissile","value":4,"tier":2,"element":"neutral"},{"row":153,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_castMissile","value":6,"tier":3,"element":"neutral"},{"row":154,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_castMissile","value":10,"tier":4,"element":"neutral"},{"row":155,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_castMissile","value":3,"tier":4,"element":"neutral"},{"row":157,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_spiritSword","value":1,"tier":2,"element":"neutral"},{"row":158,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_spiritSword","value":2,"tier":3,"element":"neutral"},{"row":159,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_spiritSword","value":3,"tier":4,"element":"neutral"},{"row":163,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_yaleeSummon","value":1,"tier":2,"element":"neutral"},{"row":164,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_yaleeSummon","value":2,"tier":3,"element":"neutral"},{"row":165,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_yaleeSummon","value":3,"tier":4,"element":"neutral"},{"row":166,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"10%","tier":1,"element":"neutral"},{"row":167,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"20%","tier":2,"element":"neutral"},{"row":168,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"30%","tier":3,"element":"neutral"},{"row":169,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance30","effect":"modEffect_shield","value":2,"tier":2,"element":"neutral"},{"row":170,"trigger":"modTrigger_onLaunch","cond":"modCondition_chanceHigh","effect":"modEffect_shield","value":3,"tier":4,"element":"neutral"},{"row":171,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance50","effect":"modEffect_barrier","value":6,"tier":2,"element":"neutral"},{"row":172,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_barrier","value":8,"tier":4,"element":"neutral"},{"row":173,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance50","effect":"modEffect_cats","value":4,"tier":2,"element":"neutral"},{"row":174,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_cats","value":5,"tier":4,"element":"neutral"},{"row":175,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance30","effect":"modEffect_strength","value":3,"tier":2,"element":"neutral"},{"row":176,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_strength","value":4,"tier":4,"element":"neutral"},{"row":177,"trigger":"modTrigger_onLaunch","cond":"modCondition_chance30","effect":"modEffect_speed","value":4,"tier":2,"element":"neutral"},{"row":178,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_speed","value":5,"tier":4,"element":"neutral"},{"row":200,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_poison","value":1,"tier":3,"element":"poison"},{"row":201,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_slime","value":1,"tier":3,"element":"poison"},{"row":202,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_sapling","value":6,"tier":3,"element":"poison"},{"row":203,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_meteor","value":3,"tier":3,"element":"poison"},{"row":204,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_toxicExplosion","value":1,"tier":3,"element":"poison"},{"row":205,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_burn","value":1,"tier":3,"element":"fire"},{"row":206,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_ember","value":2,"tier":3,"element":"fire"},{"row":207,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_ignition","value":1,"tier":3,"element":"fire"},{"row":208,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_wisp","value":2,"tier":3,"element":"fire"},{"row":209,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_playerBuff_fireShield","value":4,"tier":3,"element":"fire"},{"row":210,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_electrify","value":1,"tier":3,"element":"electric"},{"row":211,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_plasma","value":3,"tier":3,"element":"electric"},{"row":212,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_thunderOrb","value":1,"tier":3,"element":"electric"},{"row":213,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_storm","value":2,"tier":3,"element":"electric"},{"row":214,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_thunderStrike","value":1,"tier":3,"element":"electric"},{"row":215,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_freeze","value":1,"tier":3,"element":"ice"},{"row":216,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_snowFlake","value":3,"tier":3,"element":"ice"},{"row":217,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_iceIdol","value":1,"tier":3,"element":"ice"},{"row":218,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_stalactite","value":4,"tier":3,"element":"ice"},{"row":219,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_iceSword","value":1,"tier":3,"element":"ice"},{"row":220,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_pacification","value":1,"tier":3,"element":"neutral"},{"row":221,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_addEffect_vulnerability","value":1,"tier":3,"element":"neutral"},{"row":222,"trigger":"modTrigger_onHit","cond":"modCondition_chance50","effect":"modEffect_lifesteal","value":2,"tier":3,"element":"neutral"},{"row":223,"trigger":"modTrigger_onHit","cond":"modCondition_chanceLow","effect":"modEffect_manaSteal","value":1,"tier":3,"element":"neutral"},{"row":224,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_addEffect_targetting","value":5,"tier":3,"element":"neutral"},{"row":225,"trigger":"modTrigger_onHit","cond":"modCondition_chance30","effect":"modEffect_critical","value":1,"tier":3,"element":"neutral"},{"row":226,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_castMissile","value":6,"tier":3,"element":"neutral"},{"row":227,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_spiritSword","value":2,"tier":3,"element":"neutral"},{"row":228,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_yaleeSummon","value":2,"tier":3,"element":"neutral"},{"row":229,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"30%","tier":3,"element":"neutral"},{"row":231,"trigger":"modTrigger_onHit","cond":"modCondition_always","effect":"modEffect_bonusDamage","value":"-30%","tier":1,"element":"neutral"},{"row":232,"trigger":"modTrigger_onLaunch","cond":"modCondition_always","effect":"modEffect_manaLose","value":1,"tier":1,"element":"neutral"}],"rooms":[{"room":1,"type":"fight","weight":1,"cd":"","max":"1_2","unlock":0,"rw":""},{"room":2,"type":"yaleeKingdom","weight":1,"cd":"1_4_0","max":99,"unlock":2,"rw":"saveYalee_3&portalSlot_2"},{"room":3,"type":"bar","weight":1,"cd":"","max":99,"unlock":0,"rw":""},{"room":4,"type":"miniBoss","weight":1,"cd":"0_7_999999","max":99,"unlock":0,"rw":"beatW1Boss_2&worldHasMiniboss_1&portalSlot_1&!unlockedEliteMiniboss&!spawnedMorphingRoom"},{"room":5,"type":"merchant","weight":0,"cd":"","max":99,"unlock":0,"rw":"merchantLogic"},{"room":6,"type":"rest","weight":1,"cd":"","max":99,"unlock":0,"rw":"quietRoomNeeded"},{"room":7,"type":"boss","weight":999999,"cd":"","max":0,"unlock":0,"rw":""},{"room":8,"type":"intro","weight":999999,"cd":"","max":0,"unlock":0,"rw":""},{"room":9,"type":"exploration","weight":1,"cd":"","max":"1_2","unlock":0,"rw":""},{"room":10,"type":"challenge","weight":999999,"cd":"","max":99,"unlock":0,"rw":"hasZodiacChallenger"},{"room":11,"type":"spellRoom","weight":1,"cd":"2_0_0|3_0_0|4_0_0","max":99,"unlock":2,"rw":""},{"room":15,"type":"gambitRoom","weight":1,"cd":"1_4_0","max":99,"unlock":2,"rw":"beatW1Boss_1&portalSlot_2"},{"room":16,"type":"featherRoom","weight":1,"cd":"1_0_0","max":99,"unlock":2,"rw":"meetW2Boss_1&portalSlot_2"},{"room":17,"type":"sunRoom","weight":1,"cd":"1_0_0","max":99,"unlock":999,"rw":"meetW3Boss_1"},{"room":18,"type":"moonRoom","weight":999999,"cd":"","max":99,"unlock":999,"rw":"worldHasMoon"},{"room":19,"type":"npcRoom","weight":1,"cd":"1_4_0","max":99,"unlock":2,"rw":"meetW2Boss_1&portalSlot_2"},{"room":0,"type":"undefined","weight":0,"cd":"","max":99,"unlock":0,"rw":""},{"room":20,"type":"forge","weight":1,"cd":"1_0_0","max":99,"unlock":2,"rw":"meetW3Boss_1&portalSlot_2"},{"room":26,"type":"eliteFight","weight":0.15,"cd":"","max":99,"unlock":2,"rw":"beatW4Boss_1&hasOtherOptions_1&noExploFightCD"},{"room":27,"type":"eliteBoss","weight":1,"cd":"1_0_0|2_0_0|3_0_0|4_7_999999","max":99,"unlock":0,"rw":"unlockedEliteMiniboss&!spawnedMorphingRoom"},{"room":28,"type":"cursedTelescope","weight":1,"cd":"1_4_0","max":99,"unlock":2,"rw":"telescopeUnlock"},{"room":29,"type":"intro_B","weight":1,"cd":"4_12_0","max":0,"unlock":0,"rw":"destinyLevelActive_1"},{"room":30,"type":"neutralRoom","weight":1,"cd":"","max":0,"unlock":0,"rw":""},{"room":35,"type":"auraPicker","weight":0,"cd":"","max":0,"unlock":0,"rw":""},{"room":36,"type":"echoePicker","weight":0,"cd":"","max":0,"unlock":0,"rw":""},{"room":37,"type":"ravenRoom","weight":1,"cd":"1_0_0|2_4_0","max":99,"unlock":2,"rw":"beatW4Boss_1"},{"room":38,"type":"morphingRoom","weight":9999999,"cd":"","max":0,"unlock":0,"rw":"hasIntroRoomReward"}]};
+
+const TRIGGER_LABELS = { modTrigger_onHit:'命中时', modTrigger_onLaunch:'施放时' };
+const COND_LABELS = { modCondition_always:'必定（100%）', modCondition_chanceVeryLow:'很低（~10%）',
+  modCondition_chanceLow:'低（~20%）', modCondition_chanceMedium:'中（~30%）', modCondition_chanceHigh:'高（~40%）',
+  modCondition_chance10:'10%', modCondition_chance30:'30%', modCondition_chance50:'50%' };
+const EFFECT_LABELS = {
+  modEffect_addEffect_poison:'附加毒液', modEffect_addEffect_burn:'附加灼烧',
+  modEffect_addEffect_freeze:'附加冰冻', modEffect_addEffect_electrify:'附加感电',
+  modEffect_addEffect_pacification:'附加安抚', modEffect_addEffect_vulnerability:'附加易伤',
+  modEffect_addEffect_targetting:'施加锁定', modEffect_lifesteal:'吸血',
+  modEffect_bonusDamage:'额外伤害', modEffect_manaLose:'失去法力', modEffect_manaSteal:'夺取法力',
+  modEffect_critical:'触发暴击', modEffect_shield:'护盾', modEffect_barrier:'屏障',
+  modEffect_strength:'力量', modEffect_speed:'攻击速度', modEffect_meteor:'流星',
+  modEffect_plasma:'等离子', modEffect_thunderStrike:'雷霆打击', modEffect_castMissile:'发射飞弹',
+  modEffect_toxicExplosion:'毒气爆炸', modEffect_ember:'余烬', modEffect_thunderOrb:'雷电宝珠',
+  modEffect_snowFlake:'雪花', modEffect_iceIdol:'冰像', modEffect_stalactite:'钟乳石',
+  modEffect_ignition:'点燃', modEffect_wisp:'鬼火', modEffect_playerBuff_fireShield:'火盾',
+  modEffect_storm:'风暴', modEffect_spiritSword:'灵剑', modEffect_yaleeSummon:'召唤亚力',
+  modEffect_cats:'亚力的疯狂', modEffect_sapling:'树苗', modEffect_iceSword:'冰剑',
+  modEffect_slime:'史莱姆', modEffect_pacificationWave:'安抚波', modEffect_vulnerabilityWave:'易伤波'
+};
+const QUALITY_LABELS = { 1:'普通', 2:'英雄', 3:'星体', 4:'神话' };
+const ELEM_LABELS = { neutral:'无', fire:'火', ice:'冰', electric:'电', poison:'毒' };
+const ROOM_NAMES = {
+  fight:'战斗房', yaleeKingdom:'亚力王国', bar:'酒吧', rest:'休息房', exploration:'探索房',
+  challenge:'挑战房', spellRoom:'法术房', gambitRoom:'赌局房', featherRoom:'羽毛房',
+  sunRoom:'太阳房', moonRoom:'月亮房', npcRoom:'NPC房', cursedTelescope:'诅咒望远镜房',
+  neutralRoom:'中立房', ravenRoom:'渡鸦房', forge:'锻造房', eliteFight:'精英战'
+};
+/* 常规随机房间（流程固定的 Boss/序章/商店/小Boss/精英Boss/选择界面等不列出） */
+const REGULAR_ROOMS = ['fight','yaleeKingdom','bar','rest','exploration','challenge','spellRoom',
+  'gambitRoom','featherRoom','sunRoom','moonRoom','npcRoom','cursedTelescope','neutralRoom',
+  'ravenRoom','forge','eliteFight'];
+
+/* ════════ 修改登记（演示用，用于底部计数） ════════ */
+const mods = { toggles:0, weapons:new Set(), spells:new Map(), rooms:new Set(),
+               enchants:new Map(), cats:new Set(), values:0 };
+
+/* ════════ 通用 ════════ */
+const $ = id => document.getElementById(id);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+function resetNum(id,orig){ const el=$(id); el.value=orig; el.dispatchEvent(new Event('input')); }
+function resetSlider(id,orig){ const el=$(id); el.value=orig; el.dispatchEvent(new Event('input')); }
+
+/* 视图切换 */
+document.querySelectorAll('.nav-item').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    $('view-'+btn.dataset.view).classList.add('active');
+  });
+});
+
+/* 底部计数 */
+function refreshStatus(){
+  let n = mods.toggles;
+  n += mods.weapons.size;
+  n += [...mods.spells.values()].filter(x=>x).length;
+  n += mods.rooms.size;
+  n += mods.enchants.size;
+  n += mods.cats.size;
+  n += mods.values;
+  $('statusText').textContent = '原型演示 · 共 ' + n + ' 处修改（未写入任何文件）';
+}
+
+/* ════════ 1. 快速开关 ════════ */
+['tgRank','tgHappyKey','tgSword'].forEach(id=>{
+  $(id).addEventListener('change', e=>{ mods.toggles += e.target.checked?1:-1; refreshStatus(); });
+});
+$('tgVenom').addEventListener('input', e=>{
+  const on = Number(e.target.value) !== 4;
+  if(on && !e.target._c){ mods.toggles++; e.target._c=1; }
+  if(!on && e.target._c){ mods.toggles--; e.target._c=0; }
+  refreshStatus();
+});
+
+/* ════════ 2. 武器解锁（紧凑表单） ════════ */
+function buildWeapons(){
+  const grid = $('weaponGrid');
+  DATA.weapons.forEach(w=>{
+    const item = document.createElement('div');
+    item.className='fi';
+    const key = w.h+'_'+w.w+'_'+w.p;
+    item.innerHTML = `<span><label class="switch"><input type="checkbox" data-key="${key}"><i></i></label></span>
+      <div class="fi-main"><div class="fi-name">${w.name}</div></div>`;
+    const cb = item.querySelector('input');
+    cb.addEventListener('change',()=>{
+      if(cb.checked) mods.weapons.add(key); else mods.weapons.delete(key);
+      item.classList.toggle('on', cb.checked);
+      $('weaponCounter').textContent = '已解锁 ' + mods.weapons.size + ' / ' + DATA.weapons.length;
+      refreshStatus();
+    });
+    item.addEventListener('click', e=>{
+      if(e.target.closest('label.switch')) return; /* 开关区域由 label 原生切换，避免二次触发 */
+      cb.click();
+    });
+    grid.appendChild(item);
+  });
+  $('weaponCounter').textContent = '已解锁 0 / ' + DATA.weapons.length;
+}
+$('weaponSearch').addEventListener('input', e=>{
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#weaponGrid .fi').forEach(el=>{
+    el.style.display = !q || el.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+$('weaponUnlockAll').addEventListener('click', ()=>{
+  document.querySelectorAll('#weaponGrid input[type=checkbox]').forEach(c=>{ if(!c.checked) c.click(); });
+});
+$('weaponResetAll').addEventListener('click', ()=>{
+  document.querySelectorAll('#weaponGrid input[type=checkbox]').forEach(c=>{ if(c.checked) c.click(); });
+});
+
+/* ════════ 3. 法术调整（法术名 + 法力输入，紧凑表单） ════════ */
+function buildSpells(){
+  const grid = $('spellGrid');
+  mods.spells.set(57, 1); /* 预置演示：火焰雨 一费 */
+  DATA.spells.forEach(s=>{
+    const item = document.createElement('div');
+    item.className='fi';
+    item.dataset.id = s.id;
+    const mana = mods.spells.get(s.id) ?? s.mana;
+    item.innerHTML = `<div class="fi-main"><div class="fi-name">${s.name}</div>
+        <div class="fi-sub">${s.desc || ''}</div></div>
+      <div class="mana-box"><span class="mana-label">法力</span>
+        <input class="mana-input" type="number" value="${mana}" data-orig="${s.mana ?? ''}"></div>`;
+    const inp = item.querySelector('.mana-input');
+    inp.addEventListener('input', ()=>{
+      const orig = s.mana;
+      const changed = Number(inp.value) !== orig;
+      inp.classList.toggle('changed', changed);
+      if(changed) mods.spells.set(s.id, Number(inp.value));
+      else mods.spells.delete(s.id);
+      item.classList.toggle('on', changed);
+      $('spellCounter').textContent = '已修改 ' + mods.spells.size + ' / ' + DATA.spells.length;
+      refreshStatus();
+    });
+    grid.appendChild(item);
+  });
+  updateSpellCount();
+  const row57 = grid.querySelector('.fi[data-id="57"]');
+  row57.querySelector('.mana-input').classList.add('changed');
+  row57.classList.add('on');
+}
+function updateSpellCount(){
+  $('spellCounter').textContent = '已修改 ' + mods.spells.size + ' / ' + DATA.spells.length;
+}
+function spellFilter(){
+  const q = $('spellSearch').value.trim().toLowerCase();
+  const only = $('spellOnlyMod').checked;
+  document.querySelectorAll('#spellGrid .fi').forEach(el=>{
+    const okQ = !q || el.textContent.toLowerCase().includes(q);
+    const okM = !only || el.classList.contains('on');
+    el.style.display = okQ && okM ? '' : 'none';
+  });
+}
+$('spellSearch').addEventListener('input', spellFilter);
+$('spellOnlyMod').addEventListener('change', spellFilter);
+$('spellResetAll').addEventListener('click', ()=>{
+  document.querySelectorAll('#spellGrid .mana-input').forEach(inp=>{
+    if(inp.classList.contains('changed')){
+      inp.value = inp.dataset.orig;
+      inp.dispatchEvent(new Event('input'));
+    }
+  });
+  toast('已全部还原为原版法力（演示）');
+});
+
+/* ════════ 4. 房间管理（常规随机房间，紧凑表单） ════════ */
+function buildRooms(){
+  const grid = $('roomGrid');
+  const list = DATA.rooms.filter(r=>REGULAR_ROOMS.includes(r.type));
+  /* 预置演示：羽毛房 / 望远镜房 不再出现（对应原 Mod「资源精简」） */
+  const presetOff = new Set([16, 28]);
+  list.forEach(r=>{
+    const item = document.createElement('div');
+    item.className='fi';
+    item.dataset.room = r.room;
+    item.innerHTML = `<span><label class="switch"><input type="checkbox" data-room="${r.room}"><i></i></label></span>
+      <div class="fi-main"><div class="fi-name">${ROOM_NAMES[r.type] || r.type}</div>
+        <div class="fi-sub mono">权重 <span class="rw">${r.weight}</span></div></div>
+      <div class="mana-box"><span class="mana-label">权重</span>
+        <input class="mana-input" type="number" step="0.05" value="${r.weight}" data-orig="${r.weight}"></div>`;
+    const cb = item.querySelector('input[type=checkbox]');
+    const inp = item.querySelector('.mana-input');
+    if(presetOff.has(r.room)){
+      cb.checked = true; inp.value = 0; inp.disabled = true; inp.classList.add('changed');
+      item.classList.add('on');
+      mods.rooms.add(String(r.room));
+    }
+    cb.addEventListener('change',()=>{
+      if(cb.checked){ inp.value=0; inp.disabled=true; inp.classList.add('changed');
+        item.classList.add('on'); mods.rooms.add(String(r.room)); }
+      else { inp.value=r.weight; inp.disabled=false; inp.classList.remove('changed');
+        item.classList.remove('on'); mods.rooms.delete(String(r.room)); }
+      item.querySelector('.rw').textContent = inp.value;
+      $('roomCounter').textContent = '已修改 ' + mods.rooms.size + ' / ' + list.length;
+      refreshStatus();
+    });
+    inp.addEventListener('input', ()=>{
+      const changed = Number(inp.value) !== Number(r.weight);
+      inp.classList.toggle('changed', changed);
+      if(changed) mods.rooms.add(String(r.room)); else mods.rooms.delete(String(r.room));
+      item.classList.toggle('on', changed);
+      item.querySelector('.rw').textContent = inp.value;
+      $('roomCounter').textContent = '已修改 ' + mods.rooms.size + ' / ' + list.length;
+      refreshStatus();
+    });
+    grid.appendChild(item);
+  });
+  $('roomCounter').textContent = '已修改 ' + mods.rooms.size + ' / ' + list.length;
+}
+$('roomResetAll').addEventListener('click', ()=>{
+  document.querySelectorAll('#roomGrid .fi').forEach(item=>{
+    const cb = item.querySelector('input[type=checkbox]');
+    const inp = item.querySelector('.mana-input');
+    if(cb.checked || inp.classList.contains('changed')){
+      cb.checked = false; inp.disabled = false;
+      inp.value = inp.dataset.orig;
+      inp.dispatchEvent(new Event('input'));
+    }
+  });
+  toast('已全部还原（演示）');
+});
+
+/* ════════ 5. 附魔编辑（名称卡片 + 弹窗编辑） ════════ */
+function encTitle(e){
+  const q = QUALITY_LABELS[e.tier] || ('T' + e.tier);
+  const el = ELEM_LABELS[e.element] || e.element || '无';
+  const eff = EFFECT_LABELS[e.effect] || e.effect;
+  return q + ' · ' + el + ' · ' + eff;
+}
+function encSummary(e){
+  return (TRIGGER_LABELS[e.trigger]||e.trigger) + ' · ' + (COND_LABELS[e.cond]||e.cond)
+       + ' · 值 ' + (e.value===''?'—':e.value) + ' · 行 #' + e.row;
+}
+/* 每行附魔的当前状态（row → 状态对象） */
+const ENC_ORIG = {};   /* row → 原版数据 */
+const ENC_STATE = {};
+function buildEnchants(){
+  const grid = $('encGrid');
+  /* 预置演示：231/232 = 原Mod「诅咒附魔变附加毒液」 */
+  const preset = {
+    231:{ trigger:'modTrigger_onLaunch', cond:'modCondition_always', effect:'modEffect_addEffect_poison', value:'1' },
+    232:{ trigger:'modTrigger_onHit', cond:'modCondition_always', effect:'modEffect_addEffect_poison', value:'10' }
+  };
+  DATA.enchants.forEach(e0=>{
+    ENC_ORIG[e0.row] = e0;
+    const cur = Object.assign({}, e0);
+    if(preset[e0.row]){
+      Object.assign(cur, preset[e0.row]);
+      mods.enchants.set(e0.row, cur);   /* 预置行计入已修改 */
+    }
+    ENC_STATE[e0.row] = cur;
+    renderEncCard(e0.row);
+  });
+  updateEncCount();
+}
+function renderEncCard(row){
+  const grid = $('encGrid');
+  const item = document.createElement('div');
+  item.className='enc-card' + (mods.enchants.has(row)?' on':'');
+  item.dataset.enc = row;
+  const cur = ENC_STATE[row];
+  item.innerHTML = `<div class="enc-head">
+      <div class="enc-name">${encTitle(cur)}</div>
+      <button class="btn sm enc-edit-btn">编辑</button></div>
+    <div class="enc-summary">${encSummary(cur)}</div>`;
+  item.querySelector('.enc-edit-btn').addEventListener('click', ()=>openEncModal(row));
+  grid.appendChild(item);
+}
+function rerenderEnc(row){
+  const grid = $('encGrid');
+  const old = grid.querySelector(`.enc-card[data-enc="${row}"]`);
+  if(old) old.remove();
+  renderEncCard(row);
+  updateEncCount();
+  encFilter();
+}
+function updateEncCount(){
+  $('encCounter').textContent = '已修改 ' + mods.enchants.size + ' 条';
+}
+/* 弹窗编辑 */
+let editingRow = null;
+function openEncModal(row){
+  editingRow = row;
+  const orig = ENC_ORIG[row];
+  const cur = ENC_STATE[row];
+  $('encModalTitle').textContent = encTitle(orig);
+  $('encModalSub').textContent = '行 #' + orig.row + ' · 编辑后卡片即时高亮';
+  $('mTrigger').value = cur.trigger;
+  $('mCond').innerHTML = Object.keys(COND_LABELS).map(k=>
+    `<option value="${k}">${COND_LABELS[k]}</option>`).join('');
+  $('mCond').value = cur.cond;
+  $('mEffect').innerHTML = Object.keys(EFFECT_LABELS).map(k=>
+    `<option value="${k}">${EFFECT_LABELS[k]}</option>`).join('');
+  $('mEffect').value = cur.effect;
+  $('mValue').value = cur.value;
+  $('encModalMask').classList.add('show');
+}
+function closeEncModal(){ $('encModalMask').classList.remove('show'); editingRow=null; }
+$('mCancel').addEventListener('click', closeEncModal);
+$('encModalMask').addEventListener('click', e=>{ if(e.target===$('encModalMask')) closeEncModal(); });
+$('mSave').addEventListener('click', ()=>{
+  if(editingRow==null) return;
+  const row = editingRow;
+  const orig = ENC_ORIG[row];
+  const cur = { row, trigger:$('mTrigger').value, cond:$('mCond').value,
+                effect:$('mEffect').value, value:$('mValue').value,
+                tier:orig.tier, element:orig.element };
+  const changed = ['trigger','cond','effect','value'].some(k=>String(cur[k])!==String(orig[k]));
+  ENC_STATE[row] = cur;
+  if(changed){ mods.enchants.set(row, cur); }
+  else { mods.enchants.delete(row); }
+  rerenderEnc(row);
+  refreshStatus();
+  toast('已保存（演示）：行 #' + row);
+  closeEncModal();
+});
+$('mReset').addEventListener('click', ()=>{
+  if(editingRow==null) return;
+  const row = editingRow;
+  mods.enchants.delete(row);
+  ENC_STATE[row] = Object.assign({}, ENC_ORIG[row]);
+  rerenderEnc(row);
+  refreshStatus();
+  toast('行 #' + row + ' 已恢复原版（演示）');
+  closeEncModal();
+});
+function encFilter(){
+  const q = $('encSearch').value.trim().toLowerCase();
+  const only = $('encOnlyMod').checked;
+  document.querySelectorAll('#encGrid .enc-card').forEach(el=>{
+    const okQ = !q || el.textContent.toLowerCase().includes(q);
+    const okM = !only || mods.enchants.has(Number(el.dataset.enc));
+    el.style.display = okQ && okM ? '' : 'none';
+  });
+}
+$('encSearch').addEventListener('input', encFilter);
+$('encOnlyMod').addEventListener('change', encFilter);
+
+/* ════════ 6. 出门催化（紧凑表单） ════════ */
+function buildCatalysts(){
+  const grid = $('catGrid');
+  DATA.catalysts.forEach(c=>{
+    const item = document.createElement('div');
+    item.className='fi';
+    const isSummon = c.ability==='startBuff_randomNPCSummon';
+    item.innerHTML = `<input type="checkbox" data-cat="${c.ability}">
+      <div class="fi-main"><div class="fi-name">${c.name}</div>
+        <div class="fi-sub mono">${c.ability}</div>
+        ${isSummon?'<div class="tg-sub">出门数量 <input class="mana-input" type="number" value="15" disabled><span class="dim">原版 1</span></div>':''}
+      </div>`;
+    const cb = item.querySelector('input[type=checkbox]');
+    const extra = item.querySelector('.tg-sub input');
+    cb.addEventListener('change',()=>{
+      item.classList.toggle('on', cb.checked);
+      if(cb.checked) mods.cats.add(c.ability); else mods.cats.delete(c.ability);
+      if(extra) extra.disabled = !cb.checked;
+      $('catCounter').textContent = '已选 ' + mods.cats.size + ' / ' + DATA.catalysts.length;
+      refreshStatus();
+    });
+    item.addEventListener('click', e=>{
+      if(e.target.closest('label.switch')) return; /* 开关区域由 label 原生切换，避免二次触发 */
+      cb.click();
+    });
+    grid.appendChild(item);
+  });
+  $('catCounter').textContent = '已选 0 / ' + DATA.catalysts.length;
+}
+$('catAll').addEventListener('click', ()=>{
+  document.querySelectorAll('#catGrid input[type=checkbox]').forEach(c=>{ if(!c.checked) c.click(); });
+});
+$('catNone').addEventListener('click', ()=>{
+  document.querySelectorAll('#catGrid input[type=checkbox]').forEach(c=>{ if(c.checked) c.click(); });
+});
+
+/* ════════ 7. 数值调整 ════════ */
+function bindNum(id){
+  const el = $(id); const orig = Number(el.dataset.orig);
+  el.addEventListener('input', ()=>{
+    if(Number(el.value)!==orig && !el._c){ mods.values++; el._c=1; }
+    if(Number(el.value)===orig && el._c){ mods.values--; el._c=0; }
+    refreshStatus();
+  });
+}
+$('valRelic').addEventListener('input', e=>{
+  $('valRelicShow').textContent = e.target.value;
+  const on = Number(e.target.value)!==Number(e.target.dataset.orig);
+  if(on && !e.target._c){ mods.values++; e.target._c=1; }
+  if(!on && e.target._c){ mods.values--; e.target._c=0; }
+  refreshStatus();
+});
+bindNum('valReroll'); bindNum('valTeleReroll');
+
+/* ════════ 底栏 ════════ */
+$('btnApply').addEventListener('click', ()=>toast('原型演示：未写入任何文件。正式版将生成补丁并重建覆盖文件'));
+$('btnResetAll').addEventListener('click', ()=>{
+  if(!confirm('恢复全部默认？此操作只影响演示界面。')) return;
+  location.reload();
+});
+
+/* ════════ 初始化 ════════ */
+buildWeapons(); buildSpells(); buildRooms(); buildEnchants(); buildCatalysts();
+refreshStatus();
+</script>
+</body>
+</html>

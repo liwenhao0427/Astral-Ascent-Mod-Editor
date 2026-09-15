@@ -1,4 +1,5 @@
-// 磁石战士 Mod 编辑器 —— 前端逻辑（纯静态，通过 Tauri 命令访问后端）。
+// 磁石战士 Mod 编辑器 —— 核心逻辑（纯静态，通过 Tauri 命令访问后端）。
+// 数据 Mod 的七个页面在 pages.js 中实现，通过 window.EDITOR 交互。
 (function () {
   "use strict";
 
@@ -7,21 +8,36 @@
 
   const state = {
     gameDir: "",
-    report: null,
+    report: null,        // 基础数值 + 文件状态
     edits: {},           // 参数 id -> 数值
     groupEnabled: {},    // 参数分组 -> 是否启用
     backups: [],
-    manifest: null,      // 功能清单
-    patches: {},         // 功能 id -> 补丁内容
-    activeFeatures: [],  // 当前已生效的功能
-    choice: {},          // 独占组名 -> 选中的功能 id（空串表示原版）
-    toggles: {},         // 独立功能 id -> 是否勾选
-    items: null,         // 单项修改清单
-    itemEnabled: {},     // 单项 id -> 是否启用
-    itemValues: {},      // 单项 id -> 当前编辑值
-    itemActive: {},      // 单项 id -> 是否已在数据文件中生效
-    itemFilter: "",      // 单项搜索关键字
-    itemCollapsed: {},   // 来源 id -> 是否折叠
+    savedPageState: null, // mods/editor_state.json 里的页面状态
+    hydrated: false,      // 是否已经把页面状态恢复过一次
+  };
+
+  // 数据 Mod 页面能触碰的文件（与后端 catalog::MANAGED_FILES 一致）。
+  const CATALOG_FILES = [
+    "array_arsenal.json",
+    "array_botanist.json",
+    "array_fightroomwaves.json",
+    "array_hithandler.json",
+    "array_modificatorsbook.json",
+    "array_roombalancing.json",
+    "array_voidcatalyst.json",
+    "dictionary_localisation_chinese_simplified.json",
+    "dictionary_spellbook.json",
+  ];
+
+  // 页面钩子，pages.js 会覆写。
+  const pages = {
+    patches: () => [],
+    edits: () => ({}),
+    editTargets: () => [],
+    dirtyCount: () => 0,
+    hydrate: () => {},
+    persist: () => {},
+    setCatalog: () => {},
   };
 
   const $ = (id) => document.getElementById(id);
@@ -62,7 +78,6 @@
       item.classList.add("active");
       $("view-" + item.dataset.view).classList.add("active");
       if (item.dataset.view === "backup") loadBackups();
-      if (item.dataset.view === "items") renderItems();
     });
   });
 
@@ -87,8 +102,7 @@
       console.error(err);
     }
     setBadge("请选择游戏目录", "warn");
-    renderFeatures();
-    renderItems();
+    setStatus("请选择游戏根目录后校验");
   }
 
   async function verify() {
@@ -112,19 +126,34 @@
       $("baselineInfo").textContent = report.has_baseline
         ? "已初始化；重新初始化会以当前数据重建基准"
         : "尚未初始化，点右侧按钮建立基准并备份";
+
+      // 页面状态只恢复一次（之后以界面为准，应用修改时再落盘）。
+      if (!state.hydrated) {
+        try {
+          state.savedPageState = await invoke("load_editor_state", { gameDir: dir });
+        } catch (err) {
+          console.error(err);
+        }
+        state.hydrated = true;
+        pages.hydrate(state.savedPageState);
+      }
+
+      // 数据 Mod 页面的实时条目。
+      try {
+        const catalog = await invoke("list_catalog", { gameDir: dir });
+        pages.setCatalog(catalog);
+      } catch (err) {
+        console.error(err);
+        toast("数据条目加载失败：" + err, "bad");
+      }
+
       setStatus(report.message, report.ok ? "ok" : "");
-      updateApplyButton();
+      updateDirty();
       loadBackups();
-      await loadManifest();
-      await syncFeatureState();
-      await loadItems();
-      await syncItemState();
     } catch (err) {
       state.report = null;
       renderParams();
       renderFiles();
-      renderFeatures();
-      renderItems();
       setBadge("校验失败", "bad");
       setStatus(String(err), "bad");
     }
@@ -136,481 +165,7 @@
     else setBadge("数据文件匹配", "ok");
   }
 
-  // ── 功能模组 ───────────────────────────────────────────
-  async function loadManifest() {
-    if (state.manifest) return;
-    const manifest = await (await fetch("presets/manifest.json")).json();
-    state.manifest = manifest;
-    await Promise.all(
-      manifest.features.map(async (f) => {
-        state.patches[f.id] = await (await fetch(`presets/${f.id}.json`)).json();
-        if (!(f.id in state.toggles)) state.toggles[f.id] = false;
-      })
-    );
-  }
-
-  async function syncFeatureState() {
-    if (!state.gameDir || !state.manifest) return;
-    const payloads = Object.values(state.patches);
-    try {
-      const active = await invoke("check_patches", { gameDir: state.gameDir, patches: payloads });
-      state.activeFeatures = active;
-    } catch (err) {
-      console.error(err);
-      state.activeFeatures = [];
-    }
-    for (const f of state.manifest.features) {
-      const on = state.activeFeatures.includes(f.id);
-      if (f.group) {
-        if (on) state.choice[f.group] = f.id;
-      } else {
-        state.toggles[f.id] = on;
-      }
-    }
-    renderFeatures();
-    updateDirty();
-  }
-
-  function renderFeatures() {
-    const container = $("featuresContainer");
-    container.innerHTML = "";
-    if (!state.manifest) {
-      container.innerHTML = '<div class="card"><div class="empty">正在加载功能清单…</div></div>';
-      return;
-    }
-
-    // 独占组：单选（含「保持原版」）
-    for (const group of state.manifest.groups) {
-      const items = state.manifest.features.filter((f) => f.group === group.name);
-      container.appendChild(buildFeatureCard(group, items));
-    }
-
-    // 独立功能
-    const independent = state.manifest.features.filter((f) => !f.group);
-    if (independent.length) {
-      const card = document.createElement("div");
-      card.className = "card";
-      const head = document.createElement("div");
-      head.className = "card-head";
-      head.innerHTML = `<h2>独立功能</h2><span class="dim">可自由组合，共用同一文件的两个功能会自动互斥</span>`;
-      card.appendChild(head);
-      for (const f of independent) card.appendChild(buildFeatureRow(f));
-      container.appendChild(card);
-    }
-  }
-
-  function buildFeatureCard(group, items) {
-    const card = document.createElement("div");
-    card.className = "card";
-    const head = document.createElement("div");
-    head.className = "card-head";
-    head.innerHTML = `<h2>${group.name}</h2><span class="dim">单选 · ${group.file}</span>`;
-    card.appendChild(head);
-
-    const desc = document.createElement("p");
-    desc.className = "hint";
-    desc.textContent = group.description;
-    card.appendChild(desc);
-
-    const list = document.createElement("div");
-    list.className = "feature-list";
-    const none = buildRadioRow("（保持原版）", group.name, "", group.mode);
-    list.appendChild(none);
-    for (const f of items) list.appendChild(buildRadioRow(f.name, group.name, f.id, group.mode, f));
-    card.appendChild(list);
-    return card;
-  }
-
-  function buildRadioRow(label, groupName, featureId, mode, feature) {
-    const row = document.createElement("label");
-    row.className = "feature-row";
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "grp_" + groupName;
-    radio.checked = (state.choice[groupName] || "") === featureId;
-    radio.disabled = mode === "exclusive" && featureId !== "" && !state.patches[featureId];
-    radio.addEventListener("change", () => {
-      state.choice[groupName] = featureId;
-      updateDirty();
-    });
-    const text = document.createElement("div");
-    text.className = "feature-text";
-    text.innerHTML = `<div class="feature-name">${label}</div>` +
-      (feature?.description ? `<div class="feature-desc">${feature.description}</div>` : "") +
-      (feature?.warning ? `<div class="feature-warn">⚠ ${feature.warning}</div>` : "");
-    row.append(radio, text);
-    return row;
-  }
-
-  function buildFeatureRow(f) {
-    const row = document.createElement("div");
-    row.className = "field";
-    const label = document.createElement("label");
-    label.textContent = f.name;
-    const sw = document.createElement("label");
-    sw.className = "switch";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = !!state.toggles[f.id];
-    cb.addEventListener("change", () => {
-      state.toggles[f.id] = cb.checked;
-      updateDirty();
-    });
-    const knob = document.createElement("i");
-    sw.append(cb, knob);
-    const text = document.createElement("div");
-    text.className = "feature-text";
-    text.innerHTML = `<div class="feature-desc">${f.description}</div>` +
-      (f.warning ? `<div class="feature-warn">⚠ ${f.warning}</div>` : "");
-    row.append(label, sw, text);
-    return row;
-  }
-
-  function selectedPatches() {
-    const result = [];
-    if (!state.manifest) return result;
-    for (const f of state.manifest.features) {
-      const selected = f.group ? (state.choice[f.group] || "") === f.id : !!state.toggles[f.id];
-      if (selected && state.patches[f.id]) result.push(state.patches[f.id]);
-    }
-    return result;
-  }
-
-  function resetFiles() {
-    // 未被选中的功能，其数据文件要从原版恢复；单项修改写过的文件不是「未选中」。
-    if (!state.manifest) return [];
-    const selected = new Set(selectedPatches().map((p) => p.target));
-    const targets = new Set(state.manifest.features.map((f) => f.file));
-    for (const it of enabledItems()) selected.add(it.__file);
-    if (state.items) for (const src of state.items) targets.add(src.file);
-    return [...targets].filter((t) => !selected.has(t));
-  }
-
-  // ── 单项修改 ───────────────────────────────────────────
-  const cloneValue = (v) => (Array.isArray(v) ? v.slice() : v);
-
-  async function loadItems() {
-    if (state.items) return;
-    const data = await (await fetch("items.json")).json();
-    state.items = data.sources;
-    for (const src of state.items) {
-      for (const it of src.items) {
-        it.__file = src.file;
-        if (!(it.id in state.itemEnabled)) state.itemEnabled[it.id] = false;
-        if (!(it.id in state.itemValues)) state.itemValues[it.id] = cloneValue(it.suggested);
-      }
-    }
-  }
-
-  // 模板占位符：{v}=标量值，{0}/{1}…=数组第 n 项。
-  function resolveCell(template, value) {
-    if (Array.isArray(value)) {
-      const m = /^\{(\d+)\}$/.exec(template);
-      if (m) return value[Number(m[1])];
-      return template.replace(/\{(\d+)\}/g, (_, i) => String(value[Number(i)]));
-    }
-    if (template === "{v}") return value;
-    return template.replace(/\{v\}/g, String(value));
-  }
-
-  function itemPayload(item, value) {
-    const v = value === undefined ? item.suggested : value;
-    return {
-      id: item.id,
-      target: item.__file,
-      changes: item.cells.map((c) => [c.path, resolveCell(c.template, v), c.expected]),
-    };
-  }
-
-  function allItems() {
-    const out = [];
-    if (state.items) for (const src of state.items) out.push(...src.items);
-    return out;
-  }
-
-  function enabledItems() {
-    return allItems().filter((it) => state.itemEnabled[it.id]);
-  }
-
-  function selectedItemPatches() {
-    return enabledItems().map((it) => itemPayload(it, state.itemValues[it.id]));
-  }
-
-  async function syncItemState() {
-    if (!state.gameDir || !state.items) return;
-    const payloads = allItems().map((it) => itemPayload(it, state.itemValues[it.id]));
-    try {
-      const active = await invoke("check_patches", { gameDir: state.gameDir, patches: payloads });
-      const set = new Set(active);
-      for (const it of allItems()) {
-        state.itemActive[it.id] = set.has(it.id);
-        if (set.has(it.id)) state.itemEnabled[it.id] = true;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-    renderItems();
-    updateDirty();
-  }
-
-  const fmtSimple = (v, type) => {
-    if (Array.isArray(v)) return v.join(" / ");
-    return type === "int" || type === "float" ? String(v) : String(v);
-  };
-
-  function renderItems() {
-    const container = $("itemsContainer");
-    container.innerHTML = "";
-    if (!state.items) {
-      container.innerHTML = '<div class="card"><div class="empty">正在加载单项清单…</div></div>';
-      return;
-    }
-    if (!state.gameDir) {
-      container.innerHTML = '<div class="card"><div class="empty">先选择游戏目录并校验</div></div>';
-      return;
-    }
-    const kw = state.itemFilter.trim().toLowerCase();
-    let shown = 0;
-    for (const src of state.items) {
-      const matched = src.items.filter(
-        (it) => !kw || (it.label + " " + (it.desc || "")).toLowerCase().includes(kw)
-      );
-      if (!matched.length) continue;
-      shown += matched.length;
-      container.appendChild(buildItemCard(src, matched, !!kw));
-    }
-    if (!shown) container.innerHTML = '<div class="card"><div class="empty">没有匹配的单项</div></div>';
-  }
-
-  function buildItemCard(src, items, forceOpen) {
-    const card = document.createElement("div");
-    card.className = "card";
-
-    const head = document.createElement("div");
-    head.className = "card-head";
-    const title = document.createElement("h2");
-    title.textContent = src.name;
-    const actions = document.createElement("div");
-    actions.className = "card-actions";
-
-    const count = document.createElement("span");
-    count.className = "dim";
-    const on = items.filter((it) => state.itemEnabled[it.id]).length;
-    count.textContent = `${on} / ${items.length} 项启用`;
-
-    const all = document.createElement("button");
-    all.className = "link";
-    all.textContent = "全选";
-    all.addEventListener("click", () => {
-      items.forEach((it) => (state.itemEnabled[it.id] = true));
-      renderItems();
-      updateDirty();
-    });
-    const none = document.createElement("button");
-    none.className = "link";
-    none.textContent = "全不选";
-    none.addEventListener("click", () => {
-      items.forEach((it) => (state.itemEnabled[it.id] = false));
-      renderItems();
-      updateDirty();
-    });
-    actions.append(count, all, none);
-    head.append(title, actions);
-    card.appendChild(head);
-
-    const meta = document.createElement("div");
-    meta.className = "dim item-source";
-    meta.textContent = src.file + (src.note ? " · " + src.note : "");
-    card.appendChild(meta);
-
-    const collapsed = !forceOpen && state.itemCollapsed[src.id];
-    const body = document.createElement("div");
-    body.className = "item-body";
-    if (collapsed) body.style.display = "none";
-
-    let lastGroup = null;
-    for (const it of items) {
-      if (it.group && it.group !== lastGroup) {
-        const gh = document.createElement("div");
-        gh.className = "item-group";
-        gh.textContent = it.group;
-        body.appendChild(gh);
-        lastGroup = it.group;
-      }
-      body.appendChild(buildItemRow(it));
-    }
-    card.appendChild(body);
-
-    const toggle = document.createElement("button");
-    toggle.className = "link item-toggle";
-    toggle.textContent = collapsed ? "展开" : "收起";
-    toggle.addEventListener("click", () => {
-      state.itemCollapsed[src.id] = !state.itemCollapsed[src.id];
-      renderItems();
-    });
-    head.insertBefore(toggle, actions);
-    return card;
-  }
-
-  function buildItemRow(item) {
-    const row = document.createElement("div");
-    row.className = "item-row";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "item-check";
-    cb.checked = !!state.itemEnabled[item.id];
-
-    const main = document.createElement("div");
-    main.className = "item-main";
-
-    const name = document.createElement("div");
-    name.className = "item-name";
-    name.textContent = item.label;
-
-    const meta = document.createElement("div");
-    meta.className = "item-meta";
-    const orig = document.createElement("span");
-    orig.className = "dim";
-    orig.textContent = "原版 " + fmtSimple(item.original, item.type);
-    const mark = document.createElement("span");
-    mark.className = "mark";
-    meta.append(orig, mark);
-
-    const ctrl = document.createElement("div");
-    ctrl.className = "item-control";
-    const inputs = buildItemInputs(item, mark);
-    ctrl.appendChild(inputs);
-
-    const reset = document.createElement("button");
-    reset.className = "link";
-    reset.textContent = "用建议值";
-    reset.addEventListener("click", () => {
-      state.itemValues[item.id] = cloneValue(item.suggested);
-      renderItems();
-      updateDirty();
-    });
-    const origBtn = document.createElement("button");
-    origBtn.className = "link";
-    origBtn.textContent = "用原版";
-    origBtn.addEventListener("click", () => {
-      state.itemValues[item.id] = cloneValue(item.original);
-      renderItems();
-      updateDirty();
-    });
-    ctrl.append(reset, origBtn);
-
-    main.append(name, meta, ctrl);
-    if (item.desc) {
-      const d = document.createElement("div");
-      d.className = "item-desc";
-      d.textContent = item.desc;
-      main.appendChild(d);
-    }
-
-    cb.addEventListener("change", () => {
-      state.itemEnabled[item.id] = cb.checked;
-      row.classList.toggle("on", cb.checked);
-      updateDirty();
-    });
-    row.classList.toggle("on", cb.checked);
-    row.append(cb, main);
-    refreshItemMark(item, mark);
-    return row;
-  }
-
-  function buildItemInputs(item, mark) {
-    const wrap = document.createElement("span");
-    wrap.className = "item-inputs";
-    const value = state.itemValues[item.id];
-
-    if (item.type === "tiers") {
-      // 扁平数组 [等级0, 数值0, 等级1, 数值1, …]，成对渲染。
-      const arr = Array.isArray(value) ? value : [];
-      for (let i = 0; i + 1 < arr.length; i += 2) {
-        const block = document.createElement("span");
-        block.className = "tier-block";
-        const tag = document.createElement("span");
-        tag.className = "tier-label";
-        tag.textContent = "档" + (i / 2 + 1);
-        const mk = (idx, title) => {
-          const input = document.createElement("input");
-          input.type = "number";
-          input.step = "1";
-          input.className = "tier-input";
-          input.value = arr[idx];
-          input.title = title;
-          input.placeholder = title;
-          input.addEventListener("input", () => {
-            const next = state.itemValues[item.id].slice();
-            next[idx] = num(input.value);
-            state.itemValues[item.id] = next;
-            refreshItemMark(item, mark);
-            updateDirty();
-          });
-          input.addEventListener("blur", () => renderItems());
-          return input;
-        };
-        block.append(tag, mk(i, "等级"), mk(i + 1, "数值"));
-        wrap.appendChild(block);
-      }
-      return wrap;
-    }
-
-    if (item.type === "levels") {
-      (Array.isArray(value) ? value : []).forEach((v, i) => {
-        const tag = document.createElement("span");
-        tag.className = "tier";
-        tag.textContent = "档" + (i + 1);
-        const input = document.createElement("input");
-        input.type = "number";
-        input.step = "1";
-        input.className = "tier-input";
-        input.value = v;
-        input.addEventListener("input", () => {
-          const arr = state.itemValues[item.id].slice();
-          arr[i] = num(input.value);
-          state.itemValues[item.id] = arr;
-          refreshItemMark(item, mark);
-          updateDirty();
-        });
-        input.addEventListener("blur", () => renderItems());
-        wrap.append(tag, input);
-      });
-      return wrap;
-    }
-
-    const input = document.createElement("input");
-    input.type = item.type === "text" ? "text" : "number";
-    if (item.type === "float") input.step = "0.01";
-    if (item.type === "int") input.step = "1";
-    input.className = "item-input";
-    input.value = value;
-    input.addEventListener("input", () => {
-      state.itemValues[item.id] = item.type === "text" ? input.value : num(input.value);
-      refreshItemMark(item, mark);
-      updateDirty();
-    });
-    wrap.appendChild(input);
-    return wrap;
-  }
-
-  function refreshItemMark(item, mark) {
-    const value = state.itemValues[item.id];
-    const edited = JSON.stringify(value) !== JSON.stringify(item.suggested);
-    const active = !!state.itemActive[item.id];
-    if (edited) {
-      mark.textContent = "已改";
-      mark.className = "mark warn";
-    } else if (active) {
-      mark.textContent = "生效中";
-      mark.className = "mark ok";
-    } else {
-      mark.textContent = "";
-      mark.className = "mark";
-    }
-  }
-
-  // ── 参数 ───────────────────────────────────────────────
+  // ── 参数（基础数值） ──────────────────────────────────
   function renderParams() {
     const container = $("paramsContainer");
     const report = state.report;
@@ -728,7 +283,7 @@
     return values;
   }
 
-  // ── 待应用统计 / 按钮文案 ──────────────────────────────
+  // ── 待应用统计 ────────────────────────────────────────
   function updateDirty() {
     const report = state.report;
     if (!report) return;
@@ -740,28 +295,13 @@
       const value = edited === null || edited === undefined ? base : edited;
       if (!same(value, base)) count++;
     }
-
-    const selected = new Set(selectedPatches().map((p) => p.id));
-    const active = new Set(state.activeFeatures);
-    let featureDiff = 0;
-    for (const id of selected) if (!active.has(id)) featureDiff++;
-    for (const id of active) if (!selected.has(id)) featureDiff++;
-
-    let itemDiff = 0;
-    for (const it of allItems()) {
-      const on = !!state.itemEnabled[it.id];
-      const isActive = !!state.itemActive[it.id];
-      if (on !== isActive) itemDiff++;
-      else if (on && JSON.stringify(state.itemValues[it.id]) !== JSON.stringify(it.suggested)) itemDiff++;
-    }
-
-    const total = count + featureDiff + itemDiff;
+    const pageCount = pages.dirtyCount();
+    const total = count + pageCount;
     if (total) {
-      setStatus(`有 ${total} 处改动待应用（数值 ${count} · 功能 ${featureDiff} · 单项 ${itemDiff}）`, "warn");
+      setStatus(`共 ${total} 处改动（基础数值 ${count} · 数据 Mod ${pageCount}），点「应用修改」写入`, "warn");
     } else {
       setStatus("没有待应用的改动", "");
     }
-    updateApplyButton();
   }
 
   function updateApplyButton() {
@@ -770,7 +310,7 @@
     btn.textContent = ready ? "应用修改" : "初始化";
   }
 
-  // ── 文件状态 ───────────────────────────────────────────
+  // ── 文件状态 ──────────────────────────────────────────
   function renderFiles() {
     const table = $("fileTable");
     const report = state.report;
@@ -792,7 +332,7 @@
     }
   }
 
-  // ── 备份 ───────────────────────────────────────────────
+  // ── 备份 ──────────────────────────────────────────────
   async function loadBackups() {
     if (!state.gameDir) return;
     try {
@@ -830,7 +370,7 @@
     }
   }
 
-  // ── 动作 ───────────────────────────────────────────────
+  // ── 动作 ──────────────────────────────────────────────
   async function doVerifyBaseline() {
     try {
       await invoke("init_baseline", { gameDir: state.gameDir });
@@ -851,25 +391,43 @@
       return;
     }
     const values = collectValues();
-    const patches = selectedPatches().concat(selectedItemPatches());
-    const resetFiles_ = resetFiles();
+    const patches = pages.patches();
+    const edits = pages.edits();
+    const resetFiles = resetFiles();
     setStatus("正在写入…");
     try {
       const result = await invoke("apply_all", {
         gameDir: state.gameDir,
         values,
         patches,
-        resetFiles: resetFiles_,
+        resetFiles,
+        edits,
       });
       const extra = result.warnings?.length ? `（${result.warnings.length} 条提示）` : "";
       toast(result.message + extra, result.warnings?.length ? "warn" : "ok");
       setStatus(result.message, "ok");
       if (result.warnings?.length) console.warn(result.warnings);
+      // 落盘页面状态，下次启动按界面还原。
+      try {
+        await invoke("save_editor_state", { gameDir: state.gameDir, state: pages.exportState() });
+      } catch (err) {
+        console.error(err);
+      }
       await verify();
     } catch (err) {
       toast(String(err), "bad");
       setStatus(String(err), "bad");
     }
+  }
+
+  // 未被任何选中补丁 / 编辑覆盖的数据文件要回到原版。
+  function resetFiles() {
+    const selected = new Set();
+    for (const p of pages.patches()) selected.add(p.target);
+    for (const f of pages.editTargets()) selected.add(f);
+    const known = new Set(CATALOG_FILES);
+    if (state.report) for (const f of state.report.files) known.add(f.file);
+    return [...known].filter((t) => !selected.has(t));
   }
 
   async function doInitBaseline() {
@@ -929,7 +487,21 @@
     }
   }
 
-  // ── 绑定 ───────────────────────────────────────────────
+  // ── 对外接口与绑定 ────────────────────────────────────
+  window.EDITOR = {
+    state,
+    invoke,
+    toast,
+    setStatus,
+    num,
+    same,
+    pages,
+    updateDirty: () => {
+      updateDirty();
+      updateApplyButton();
+    },
+  };
+
   $("btnBrowse").addEventListener("click", pickDirectory);
   $("btnVerify").addEventListener("click", verify);
   $("btnApply").addEventListener("click", doApply);
@@ -938,10 +510,4 @@
   $("btnCreateBackup").addEventListener("click", doCreateBackup);
   $("btnReveal").addEventListener("click", doReveal);
   $("gamePath").addEventListener("change", verify);
-  $("itemSearch").addEventListener("input", (e) => {
-    state.itemFilter = e.target.value;
-    renderItems();
-  });
-
-  detect();
 })();

@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::backup::{self, BackupMeta};
-use crate::features;
+use crate::catalog;
+use crate::features::{self, PatchPayload};
 use crate::game_data;
 use crate::params;
 
@@ -97,7 +98,7 @@ pub fn verify(game_dir: String) -> Result<VerifyReport, String> {
     let mut params_state = Vec::new();
     let mut missing = Vec::new();
 
-    for file in params::managed_files() {
+    for file in all_managed_files() {
         let path = game_data::data_path(&dir, file);
         let baseline_signature = baseline
             .as_ref()
@@ -193,12 +194,44 @@ pub fn init_baseline(game_dir: String) -> Result<VerifyReport, String> {
     verify(game_dir)
 }
 
+/// 编辑器会触碰的全部数据文件（基础参数文件 + 新页面的数据文件）。
+fn all_managed_files() -> Vec<&'static str> {
+    let mut files = params::managed_files();
+    for file in catalog::MANAGED_FILES {
+        if !files.contains(file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
+/// 新版数据 Mod 页面的实时条目列表（武器/法术/房间/附魔/催化/毒液位置）。
+#[tauri::command]
+pub fn list_catalog(game_dir: String) -> Result<catalog::Catalog, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    catalog::list_catalog(&dir)
+}
+
+/// 保存 / 读取页面编辑状态（mods/editor_state.json），用于下次启动还原界面。
+#[tauri::command]
+pub fn save_editor_state(game_dir: String, state: serde_json::Value) -> Result<(), String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    catalog::save_state(&dir, &state)
+}
+
+#[tauri::command]
+pub fn load_editor_state(game_dir: String) -> Result<Option<serde_json::Value>, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    Ok(catalog::load_state(&dir))
+}
+
 #[tauri::command]
 pub fn apply_all(
     game_dir: String,
     values: HashMap<String, f64>,
-    patches: Vec<features::PatchPayload>,
+    patches: Vec<PatchPayload>,
     reset_files: Vec<String>,
+    edits: Option<catalog::Edits>,
 ) -> Result<ApplyResult, String> {
     let dir = ensure_game_dir(&game_dir)?;
 
@@ -210,8 +243,8 @@ pub fn apply_all(
     let meta = backup::create_backup(&dir, "应用修改前")?;
     backup::rotate_backups(&dir, 10);
 
-    // 本次要动的文件 = 参数文件 + 所选功能补丁的文件 + 需要回到原版的文件。
-    // 最后一项保证「取消勾选某个功能」也会把对应数据还原成原版。
+    // 本次要动的文件 = 参数文件 + 所选功能补丁的文件 + 用户编辑涉及的文件
+    // + 需要回到原版的文件。最后一项保证「取消勾选某个功能」也会把对应数据还原成原版。
     let mut targets: BTreeSet<String> = BTreeSet::new();
     for id in values.keys() {
         if let Some(def) = params::find(id) {
@@ -220,6 +253,11 @@ pub fn apply_all(
     }
     for payload in &patches {
         targets.insert(payload.target.clone());
+    }
+    if let Some(edits) = &edits {
+        for file in edits.touched_files() {
+            targets.insert(file.to_string());
+        }
     }
     for file in &reset_files {
         targets.insert(file.clone());
@@ -264,6 +302,16 @@ pub fn apply_all(
                                       report.id, report.failed.len()));
             }
             reports.push(report);
+        }
+
+        // 新页面的用户编辑（武器/法术/房间/附魔/催化/毒液/植物商人）。
+        if let Some(edits) = &edits {
+            let mut edit_report = catalog::EditReport::default();
+            catalog::apply_edits_for_file(&mut root, &file, edits, &mut edit_report);
+            written += edit_report.applied;
+            for item in edit_report.skipped {
+                skipped.push(item);
+            }
         }
 
         game_data::save(&dir, &file, &root)?;
