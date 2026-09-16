@@ -97,6 +97,14 @@
   ];
   const BASE_PRESET_IDS = ["localisation_spell_rank", "fightroom_happy_key",
     "hithandler_sword_no_circle", "hithandler_sword_with_circle"];
+  const TAB_FILES = {
+    weapons: "array_arsenal.json",
+    spells: "dictionary_spellbook.json",
+    rooms: "array_roombalancing.json",
+    enchants: "array_modificatorsbook.json",
+    catalysts: "array_voidcatalyst.json",
+    botanist: "array_botanist.json",
+  };
 
   // ── 页面状态 ──────────────────────────────────────────
   const page = {
@@ -152,7 +160,7 @@
       if (old) old.remove();
       const card = el("div", "card community-card");
       card.innerHTML =
-        `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD）</h2></div>` +
+        `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD） <span class="module-file mono">${TAB_FILES[tab] || ""}</span></h2></div>` +
         `<p class="hint">收录社区整理好的整份 Mod，按语义落点写入对应数据文件。勾选即启用；` +
          `若与下面的手动修改项重叠，应用时以<b>Mod 预设</b>为准（手动编辑先写、预设后写），并在每条下标注冲突。</p>`;
       const list = el("div", "community-list");

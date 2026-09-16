@@ -7,6 +7,14 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+<div class="startup-loading" id="startupLoading">
+  <div class="loading-panel">
+    <div class="loading-orbit"><span></span><span></span><span></span></div>
+    <div class="loading-title">正在准备 Mod 编辑器</div>
+    <div class="loading-phase" id="loadingPhase">正在启动…</div>
+    <div class="loading-bar"><i id="loadingBarFill"></i></div>
+  </div>
+</div>
 <div class="app">
   <header class="topbar">
     <div class="brand">
@@ -38,26 +46,26 @@
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v0.7.4</div>
+       <div class="nav-note">v0.7.5</div>
     </nav>
 
     <main class="content">
       <!-- ════════ 快速开关 ════════ -->
       <section class="view active" id="view-toggles">
         <div class="card">
-          <div class="card-head"><h2>法术排名显示</h2>
+          <div class="card-head"><h2>法术排名显示 <span class="module-file mono">dictionary_localisation_chinese_simplified.json</span></h2>
             <label class="switch"><input type="checkbox" id="tgRank"><i></i></label>
           </div>
           <p class="card-desc">给全部 202 个法术名追加品阶颜色标注（T1 / T2 / T3 / NO），如「火焰雨（T3）」。纯文本显示改动，不影响任何数值与行为。</p>
         </div>
         <div class="card">
-          <div class="card-head"><h2>快乐钥匙日食房</h2>
+          <div class="card-head"><h2>快乐钥匙日食房 <span class="module-file mono">array_fightroomwaves.json</span></h2>
             <label class="switch"><input type="checkbox" id="tgHappyKey"><i></i></label>
           </div>
           <p class="card-desc">重排战斗房波次字母序列并调整连段权重（31 处），战斗中出现更多连段组合。唯一开关，不做细分自定义。</p>
         </div>
         <div class="card">
-          <div class="card-head"><h2>灵剑增强</h2>
+          <div class="card-head"><h2>灵剑增强 <span class="module-file mono">array_hithandler.json</span></h2>
             <label class="switch"><input type="checkbox" id="tgSword"><i></i></label>
           </div>
           <p class="card-desc">灵剑命中时视为<b>法术命中</b>，可触发法术相关特效、词条与装备效果。</p>
@@ -67,7 +75,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><h2>毒液伤害</h2>
+          <div class="card-head"><h2>毒液伤害 <span class="module-file mono">array_hithandler.json</span></h2>
             <div class="card-actions">
               <input class="num-input" type="number" id="tgVenom" value="4" disabled>
               <button class="btn sm ghost" id="venomReset">恢复原版</button>
@@ -80,6 +88,7 @@
       <!-- ════════ 武器解锁 ════════ -->
       <section class="view" id="view-weapons">
         <div class="card">
+          <div class="card-head"><h2>武器解锁 <span class="module-file mono">array_arsenal.json</span></h2></div>
           <p class="hint">
             <b>用法：</b>打开开关 = 该武器被动的解锁门槛改为 1（开局即可解锁）；关闭 = 恢复原版门槛。改动需点底部「应用修改」后重开游戏生效。
           </p>
@@ -96,6 +105,7 @@
       <!-- ════════ 法术调整 ════════ -->
       <section class="view" id="view-spells">
         <div class="card">
+          <div class="card-head"><h2>法术调整 <span class="module-file mono">dictionary_spellbook.json</span></h2></div>
           <p class="hint">
             <b>用法：</b>每项前可直接修改<b>法力消耗</b>，默认为原版值；改动过的项会<b>金色高亮</b>，把数值改回原版即自动还原。
             勾选多项后可<b>批量修改</b>（需求 4）。
@@ -124,6 +134,7 @@
       <!-- ════════ 房间管理 ════════ -->
       <section class="view" id="view-rooms">
         <div class="card">
+          <div class="card-head"><h2>房间管理 <span class="module-file mono">array_roombalancing.json</span></h2></div>
           <p class="hint">
             <b>用法：</b>仅列出<b>常规随机出现</b>的房间类型。「不再出现」= 权重设为 0；也可直接改权重数值。
             Boss 房、序章、商店等<b>流程固定</b>的特殊房间不在此列（改动会破坏流程，故不提供）。
@@ -139,6 +150,7 @@
       <!-- ════════ 附魔编辑 ════════ -->
       <section class="view" id="view-enchants">
         <div class="card">
+          <div class="card-head"><h2>附魔编辑 <span class="module-file mono">array_modificatorsbook.json</span></h2></div>
           <p class="hint">
             <b>用法：</b>每条附魔 = <b>触发时机 + 触发概率 + 效果 + 效果值</b>。点「编辑」在弹窗中调整，保存后卡片高亮。
             勾选多条后可<b>批量编辑</b>（需求 4），只改勾中的字段，未填写的字段保持原样。
@@ -171,6 +183,7 @@
       <!-- ════════ 出门催化 ════════ -->
       <section class="view" id="view-catalysts">
         <div class="card">
+          <div class="card-head"><h2>出门催化 <span class="module-file mono">array_voidcatalyst.json</span></h2></div>
           <p class="hint">
             <b>用法：</b>勾选后该催化的<b>解锁等级全部压到 1</b>（即出门即可选，效果数值保持原版）；不勾选 = 保持原版。「灵体伙伴」勾选后可额外设置出门数量。
           </p>
@@ -186,7 +199,7 @@
       <!-- ════════ 植物商人 ════════ -->
       <section class="view" id="view-botanist">
         <div class="card">
-          <div class="card-head"><h2>植物商人（赐福 / 诅咒房）</h2></div>
+          <div class="card-head"><h2>植物商人（赐福 / 诅咒房） <span class="module-file mono">array_botanist.json</span></h2></div>
           <div class="tg-row">
             <div class="tg-main">
               <div class="tg-name">赐福重掷次数</div>
@@ -272,7 +285,7 @@
             <b>社区 Mod 预设</b>可一键套用对应社区 Mod。<b>基础数值</b>是角色与资源的常规数值。
             所有改动统一由底部「应用修改」写入，取消勾选的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v0.7.4。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v0.7.5。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>
