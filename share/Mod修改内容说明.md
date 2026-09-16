@@ -21,7 +21,7 @@
 - 已删除：`src/AstralAscentModLoader`、`third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides`、游戏根目录的 `version.dll`。
 - 保留的日志开关能力：若日后仍需引擎调试台，可在启动游戏前设置环境变量 `CHOWDREN_SHOW_DEBUGGER=1`（编辑器不再代设）。
 
-### 2. 磁石战士 Mod 编辑器 v0.7.6（局外数据 Mod 编辑器）
+### 2. 磁石战士 Mod 编辑器 v0.7.7（局外数据 Mod 编辑器）
 
 - 位置：`src/AstralAscentModEditor/`（Tauri 应用，客户侧零安装）。直接改写游戏根目录的 Construct 数据文件，写入前自动备份、可一键还原。
 - v0.5.0 起界面按 `docs/编辑器UI原型.html` 重构：原来的「功能模组 + 单项修改」两页合并为七个**数据 Mod 页面**，
@@ -58,6 +58,8 @@
 ## 更新记录
 
 ### 2026-09-16
+
+- 编辑器 v0.7.7：移除启动加载动画和主界面隐藏逻辑。启动时直接显示编辑器界面，避免加载层异常导致窗口全黑；数据校验仍在后台按原流程执行。
 
 - 编辑器 v0.7.6：修正模块差异入口和启动加载体验。
   - 每个模块标题右侧增加「查看差异」按钮，快速开关、数据 Mod 页面、基础数值和社区预设均可直接打开对应文件的差异弹窗。

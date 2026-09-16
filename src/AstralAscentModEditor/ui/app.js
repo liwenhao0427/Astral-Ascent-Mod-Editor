@@ -54,23 +54,6 @@
     el.className = "status" + (kind ? " " + kind : "");
   }
 
-  function setLoading(phase, progress) {
-    const text = $("loadingPhase");
-    const fill = $("loadingBarFill");
-    if (text) text.textContent = phase;
-    if (fill && progress !== undefined) {
-      fill.style.width = `${Math.max(5, Math.min(100, progress))}%`;
-      fill.style.animation = "none";
-    }
-  }
-
-  function finishLoading() {
-    const loading = $("startupLoading");
-    if (!loading) return;
-    loading.classList.add("done");
-    setTimeout(() => loading.remove(), 360);
-  }
-
   function setBadge(text, kind) {
     const el = $("verifyBadge");
     el.textContent = text;
@@ -189,7 +172,6 @@
       return;
     }
     state.gameDir = dir;
-    setLoading("正在读取游戏数据文件…", 25);
     setStatus("正在校验数据文件…");
     try {
       const report = await invoke("verify", { gameDir: dir });
@@ -205,7 +187,6 @@
         ? "已初始化；重新初始化会以当前数据重建基准"
         : "尚未初始化，点右侧按钮建立基准并备份";
 
-      setLoading("正在恢复编辑器状态…", 55);
       // 页面状态只恢复一次（之后以界面为准，应用修改时再落盘）。
       if (!state.hydrated) {
         try {
@@ -218,7 +199,6 @@
       }
 
       // 数据 Mod 页面的实时条目。
-      setLoading("正在加载数据条目和社区预设…", 72);
       try {
         const catalog = await invoke("list_catalog", { gameDir: dir });
         await pages.setCatalog(catalog);
@@ -230,15 +210,12 @@
       setStatus(report.message, report.ok ? "ok" : "");
       updateDirty();
       loadBackups();
-      setLoading("加载完成", 100);
-      finishLoading();
     } catch (err) {
       state.report = null;
       renderParams();
       renderFiles();
       setBadge("校验失败", "bad");
       setStatus(String(err), "bad");
-      finishLoading();
     }
   }
 
@@ -913,7 +890,6 @@
   // 启动流程（需求 1 + 需求 2）：先读取配置，再由后端按优先级探测目录；
   // 配置用于持久化和后备，不会遮蔽编辑器所在目录。
   async function boot() {
-    setLoading("正在读取编辑器配置…", 8);
     try {
       state.config = await invoke("load_config");
     } catch (err) {
@@ -922,13 +898,8 @@
     renderConfigInfo();
 
     // 配置目录由后端作为后备候选使用，不能遮蔽编辑器自身所在目录。
-    setLoading("正在探测游戏目录…", 16);
     await detect();
     refreshSaveDir();
-    if (!state.report) {
-      setLoading("等待选择游戏目录", 100);
-      finishLoading();
-    }
   }
 
   async function refreshSaveDir() {
@@ -943,9 +914,7 @@
 
   boot().catch((err) => {
     console.error("启动失败", err);
-    setLoading("启动失败，请选择游戏目录后重试", 100);
     setStatus(String(err), "bad");
-    finishLoading();
   });
 
   // 兜底：任何未捕获的异常/拒绝都要让用户看见，不能再出现「点了没反应」。

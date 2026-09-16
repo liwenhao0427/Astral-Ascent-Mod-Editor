@@ -16,25 +16,6 @@
 
 * { box-sizing: border-box; }
 
-.startup-loading {
-  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 35%, #222a3a 0, #11141a 48%, #0d0f13 100%);
-  transition: opacity .28s ease, visibility .28s ease;
-}
-.startup-loading.done { opacity: 0; visibility: hidden; pointer-events: none; }
-.loading-panel { width: min(360px, 82vw); text-align: center; }
-.loading-orbit { position: relative; width: 54px; height: 54px; margin: 0 auto 18px; border: 2px solid rgba(224,180,92,.25); border-top-color: var(--accent); border-radius: 50%; animation: loading-spin 1s linear infinite; }
-.loading-orbit span { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); }
-.loading-orbit span:nth-child(1) { top: 4px; left: 24px; }
-.loading-orbit span:nth-child(2) { right: 5px; bottom: 11px; }
-.loading-orbit span:nth-child(3) { left: 7px; bottom: 8px; }
-.loading-title { color: var(--text); font-size: 17px; font-weight: 600; }
-.loading-phase { margin-top: 8px; color: var(--text-body); font-size: 12px; min-height: 18px; }
-.loading-bar { height: 3px; margin-top: 18px; overflow: hidden; border-radius: 3px; background: rgba(255,255,255,.1); }
-.loading-bar i { display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--accent); animation: loading-progress 1.5s ease-in-out infinite; }
-@keyframes loading-spin { to { transform: rotate(360deg); } }
-@keyframes loading-progress { 0% { transform: translateX(-120%); } 50% { transform: translateX(180%); } 100% { transform: translateX(300%); } }
-
 html, body {
   margin: 0;
   height: 100%;
@@ -44,8 +25,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-.app { display: flex; flex-direction: column; height: 100vh; visibility: hidden; opacity: 0; }
-.app.app-ready { visibility: visible; opacity: 1; transition: opacity .2s ease; }
+.app { display: flex; flex-direction: column; height: 100vh; }
 
 /* ── 顶栏 ───────────────────────────────── */
 .topbar {
