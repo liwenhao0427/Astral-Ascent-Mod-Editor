@@ -23,6 +23,7 @@ fn main() {
             commands::launch_game,
             commands::open_save_dir,
             commands::save_dir_path,
+            commands::open_data_file,
             commands::apply_all,
             commands::preview_changes,
             commands::check_patches,

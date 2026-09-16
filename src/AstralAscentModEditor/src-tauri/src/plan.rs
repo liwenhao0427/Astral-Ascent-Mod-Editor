@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 use serde_json::Value;
-use similar::TextDiff;
+use similar::{ChangeTag, TextDiff};
 
 use crate::backup;
 use crate::catalog::{self, Edits};
@@ -34,6 +34,15 @@ pub struct DiffEntry {
     pub after: Value,
 }
 
+/// 一行文本差异，用于左右对比和上下文展开。
+#[derive(Serialize, Clone)]
+pub struct TextDiffLine {
+    pub tag: String,
+    pub old_line: Option<usize>,
+    pub new_line: Option<usize>,
+    pub text: String,
+}
+
 /// 单个文件的改动汇总。
 #[derive(Serialize, Clone)]
 pub struct FileDiff {
@@ -46,6 +55,7 @@ pub struct FileDiff {
     pub preset_overridden: usize,
     /// 初始化原版 JSON 到当前界面最终 JSON 的统一文本差异。
     pub text_diff: String,
+    pub text_lines: Vec<TextDiffLine>,
     pub changes: Vec<DiffEntry>,
 }
 
@@ -78,6 +88,7 @@ pub struct PlannedFile {
     pub root: Value,
     pub changes: Vec<DiffEntry>,
     pub text_diff: String,
+    pub text_lines: Vec<TextDiffLine>,
     /// 目标内容与磁盘当前内容是否不同。
     pub changed: bool,
     /// 磁盘当前内容是否已偏离「原始版本」（说明有改动生效中）。
@@ -255,6 +266,7 @@ pub fn build_plan(
                     &format!("b/{file}（最终当前版本）"),
                 )
                 .to_string();
+        let text_lines = build_text_lines(&source_text, &target_text);
 
         planned.push(PlannedFile {
             file,
@@ -264,6 +276,7 @@ pub fn build_plan(
             modified,
             preset_overridden: entry.preset_overridden,
             text_diff,
+            text_lines,
         });
     }
 
@@ -339,6 +352,7 @@ pub fn to_report(plan: &Plan) -> DiffReport {
             will_write: planned.changed,
             preset_overridden: planned.preset_overridden,
             text_diff: planned.text_diff.clone(),
+            text_lines: planned.text_lines.clone(),
             changes: planned.changes.clone(),
         });
     }
@@ -360,6 +374,47 @@ pub fn to_report(plan: &Plan) -> DiffReport {
         no_change,
         message,
     }
+}
+
+fn build_text_lines(source: &str, target: &str) -> Vec<TextDiffLine> {
+    let source_with_newline = format!("{source}\n");
+    let target_with_newline = format!("{target}\n");
+    let diff = TextDiff::from_lines(&source_with_newline, &target_with_newline);
+    let mut old_line = 1;
+    let mut new_line = 1;
+    let mut lines = Vec::new();
+    for change in diff.iter_all_changes() {
+        let tag = change.tag();
+        let text = change
+            .value()
+            .trim_end_matches(&['\r', '\n'][..])
+            .to_string();
+        let (old, new, name) = match tag {
+            ChangeTag::Equal => {
+                let result = (Some(old_line), Some(new_line), "equal");
+                old_line += 1;
+                new_line += 1;
+                result
+            }
+            ChangeTag::Delete => {
+                let result = (Some(old_line), None, "delete");
+                old_line += 1;
+                result
+            }
+            ChangeTag::Insert => {
+                let result = (None, Some(new_line), "insert");
+                new_line += 1;
+                result
+            }
+        };
+        lines.push(TextDiffLine {
+            tag: name.to_string(),
+            old_line: old,
+            new_line: new,
+            text,
+        });
+    }
+    lines
 }
 
 #[cfg(test)]

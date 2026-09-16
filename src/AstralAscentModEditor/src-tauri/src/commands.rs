@@ -504,6 +504,32 @@ pub fn save_dir_path() -> String {
     config::save_dir_string().unwrap_or_default()
 }
 
+/// 打开某个数据文件：`initial=true` 打开初始化原版，否则打开游戏目录当前文件。
+#[tauri::command]
+pub fn open_data_file(game_dir: String, file: String, initial: bool) -> Result<String, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    let name = Path::new(&file)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| "数据文件名无效".to_string())?;
+    if name != file || !name.ends_with(".json") {
+        return Err("只允许打开游戏根目录下的 JSON 数据文件".to_string());
+    }
+    let path = if initial {
+        backup::initial_file(&dir, name)
+    } else {
+        game_data::data_path(&dir, name)
+    };
+    if !path.is_file() {
+        return Err(format!("找不到文件：{}", path.display()));
+    }
+    std::process::Command::new("explorer")
+        .arg(&path)
+        .spawn()
+        .map_err(|e| format!("打开文件失败：{e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 /// 检查哪些功能补丁当前已经生效（用于启动时同步勾选状态）。
 #[tauri::command]
 pub fn check_patches(

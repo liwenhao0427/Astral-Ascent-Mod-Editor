@@ -18,6 +18,8 @@
     diff: null,           // 最近一次改动预览（git diff 风格）
     saveDir: "",          // 游戏存档目录
   };
+  let activeFileDiff = null;
+  const DIFF_CONTEXT = 3;
 
   // 数据 Mod 页面能触碰的文件（与后端 catalog::MANAGED_FILES 一致）。
   const CATALOG_FILES = [
@@ -406,26 +408,115 @@
     head.append(name, meta);
     card.appendChild(head);
 
-    if (f.text_diff) card.appendChild(buildTextDiff(f.text_diff));
+    card.appendChild(buildSideDiff(f));
     return card;
   }
 
-  function buildTextDiff(text) {
-    const pre = document.createElement("pre");
-    pre.className = "text-diff mono";
-    for (const line of text.split("\n")) {
-      const row = document.createElement("span");
-      row.className = line.startsWith("+") && !line.startsWith("+++")
-        ? "text-diff-add"
-        : line.startsWith("-") && !line.startsWith("---")
-        ? "text-diff-del"
-        : line.startsWith("@@")
-        ? "text-diff-hunk"
-        : "text-diff-context";
-      row.textContent = line || " ";
-      pre.append(row, "\n");
+  function buildSideRows(lines) {
+    const rows = [];
+    for (let i = 0; i < lines.length;) {
+      if (lines[i].tag === "equal") {
+        rows.push({ kind: "equal", old: lines[i], next: lines[i] });
+        i++;
+        continue;
+      }
+      const deletes = [];
+      const inserts = [];
+      while (i < lines.length && lines[i].tag !== "equal") {
+        if (lines[i].tag === "delete") deletes.push(lines[i]);
+        if (lines[i].tag === "insert") inserts.push(lines[i]);
+        i++;
+      }
+      for (let n = 0; n < Math.max(deletes.length, inserts.length); n++) {
+        rows.push({ kind: "change", old: deletes[n] || null, next: inserts[n] || null });
+      }
     }
-    return pre;
+    return rows;
+  }
+
+  function buildSideDiff(f) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "side-diff";
+    const rows = buildSideRows(f.text_lines || []);
+    const changed = rows.map((row, index) => row.kind === "change" ? index : -1).filter((i) => i >= 0);
+    const firstChange = changed.length ? changed[0] : 0;
+    const lastChange = changed.length ? changed[changed.length - 1] : rows.length - 1;
+    const expanded = activeFileDiff?.expanded || { above: false, below: false, all: false };
+    const table = document.createElement("div");
+    table.className = "side-diff-table";
+    const header = document.createElement("div");
+    header.className = "side-diff-header";
+    header.innerHTML = "<span>初始化原版</span><span>最终当前版本</span>";
+    table.appendChild(header);
+    let hidden = 0;
+    rows.forEach((row, index) => {
+      const visible = row.kind === "change" || expanded.all ||
+        (index >= firstChange - DIFF_CONTEXT && index <= lastChange + DIFF_CONTEXT) ||
+        (expanded.above && index < firstChange) || (expanded.below && index > lastChange);
+      if (!visible) {
+        hidden++;
+        return;
+      }
+      if (hidden) {
+        table.appendChild(buildContextButton(hidden, index));
+        hidden = 0;
+      }
+      table.appendChild(buildSideRow(row));
+    });
+    if (hidden) table.appendChild(buildContextButton(hidden, rows.length));
+    wrapper.appendChild(table);
+    return wrapper;
+  }
+
+  function buildContextButton(count, index) {
+    const button = document.createElement("button");
+    button.className = "diff-context-button";
+    button.textContent = `… 展开 ${count} 行未修改内容 …`;
+    button.addEventListener("click", () => {
+      if (!activeFileDiff) return;
+      if (index <= (activeFileDiff.diff.text_lines?.length || 0) / 2) activeFileDiff.expanded.above = true;
+      else activeFileDiff.expanded.below = true;
+      renderActiveFileDiff();
+    });
+    return button;
+  }
+
+  function buildSideRow(row) {
+    const element = document.createElement("div");
+    element.className = `side-diff-row ${row.kind}`;
+    element.appendChild(buildSideCell(row.old, "old"));
+    element.appendChild(buildSideCell(row.next, "new"));
+    return element;
+  }
+
+  function buildSideCell(line, side) {
+    const cell = document.createElement("div");
+    cell.className = `side-diff-cell ${side} ${line ? "" : "empty-cell"}`;
+    if (line) {
+      const number = document.createElement("span");
+      number.className = "side-diff-number mono";
+      number.textContent = line[side === "old" ? "old_line" : "new_line"] ?? "";
+      const text = document.createElement("code");
+      text.textContent = line.text || " ";
+      cell.append(number, text);
+    }
+    return cell;
+  }
+
+  async function openDataFile(file, initial) {
+    try {
+      const path = await invoke("open_data_file", { gameDir: state.gameDir, file, initial });
+      toast(`已打开：${path}`, "ok");
+    } catch (err) {
+      toast(String(err), "bad");
+    }
+  }
+
+  function renderActiveFileDiff() {
+    if (!activeFileDiff) return;
+    const container = $("fileDiffContainer");
+    container.innerHTML = "";
+    container.appendChild(buildDiffFile(activeFileDiff.diff));
   }
 
   async function showFileDiff(file) {
@@ -445,17 +536,17 @@
       return;
     }
     const diff = result.report.files.find((item) => item.file === file);
-    if (!diff || !diff.changes.length) {
+    if (!diff || !diff.text_lines?.some((line) => line.tag !== "equal")) {
       summary.textContent = result.report.no_change
         ? "当前界面状态与磁盘内容一致，无需写入"
         : "这个文件没有待应用的改动";
       container.innerHTML = '<div class="empty">没有具体差异</div>';
       return;
     }
+    activeFileDiff = { file, diff, expanded: { above: false, below: false, all: false } };
     summary.textContent = `${diff.changes.length} 处差异` +
       (diff.will_write ? "，应用时会写入" : "，无需写入");
-    container.innerHTML = "";
-    container.appendChild(buildDiffFile(diff));
+    renderActiveFileDiff();
   }
 
   // ── 待应用统计 ────────────────────────────────────────
@@ -771,6 +862,24 @@
   $("fileDiffClose").addEventListener("click", () => $("fileDiffMask").classList.remove("show"));
   $("fileDiffMask").addEventListener("click", (e) => {
     if (e.target === $("fileDiffMask")) $("fileDiffMask").classList.remove("show");
+  });
+  $("fileDiffOpenInitial").addEventListener("click", () => {
+    if (activeFileDiff) openDataFile(activeFileDiff.file, true);
+  });
+  $("fileDiffOpenCurrent").addEventListener("click", () => {
+    if (activeFileDiff) openDataFile(activeFileDiff.file, false);
+  });
+  $("fileDiffExpandAbove").addEventListener("click", () => {
+    if (activeFileDiff) { activeFileDiff.expanded.above = true; renderActiveFileDiff(); }
+  });
+  $("fileDiffExpandBelow").addEventListener("click", () => {
+    if (activeFileDiff) { activeFileDiff.expanded.below = true; renderActiveFileDiff(); }
+  });
+  $("fileDiffExpandAll").addEventListener("click", () => {
+    if (activeFileDiff) { activeFileDiff.expanded.all = true; renderActiveFileDiff(); }
+  });
+  $("fileDiffCollapse").addEventListener("click", () => {
+    if (activeFileDiff) { activeFileDiff.expanded = { above: false, below: false, all: false }; renderActiveFileDiff(); }
   });
 
   // 启动流程（需求 1 + 需求 2）：先读取配置，再由后端按优先级探测目录；
