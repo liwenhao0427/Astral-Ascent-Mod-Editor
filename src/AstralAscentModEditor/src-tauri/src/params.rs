@@ -178,3 +178,14 @@ pub fn managed_files() -> Vec<&'static str> {
 pub fn find(id: &str) -> Option<&'static ParamDef> {
     PARAMS.iter().find(|p| p.id == id)
 }
+
+/// 参数位置对应的 JSON Pointer，用于 diff 展示与冲突比对。
+///
+/// 注意 c2array 的 `data` 是「列优先」存储（`data[col][row][cell]`），
+/// 所以 `Cell(row, col)` 映射成 `/data/{col}/{row}/0`。
+pub fn pointer_of(def: &ParamDef) -> String {
+    match def.loc {
+        Loc::Dict(key) => format!("/data/{key}"),
+        Loc::Cell(row, col) => format!("/data/{col}/{row}/0"),
+    }
+}

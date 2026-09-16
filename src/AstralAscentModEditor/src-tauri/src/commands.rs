@@ -1,15 +1,17 @@
 //! 暴露给前端的 Tauri 命令。
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use crate::backup::{self, BackupMeta};
 use crate::catalog;
+use crate::config;
 use crate::features::{self, PatchPayload};
 use crate::game_data;
 use crate::params;
+use crate::plan;
 
 #[derive(Serialize)]
 pub struct ParamState {
@@ -55,6 +57,8 @@ pub struct ApplyResult {
     pub skipped: Vec<String>,
     pub warnings: Vec<String>,
     pub patches: Vec<features::PatchReport>,
+    /// 本次没有任何实际改动（跳过备份与写盘）。见需求 6。
+    pub no_change: bool,
 }
 
 fn ensure_game_dir(game_dir: &str) -> Result<PathBuf, String> {
@@ -68,32 +72,46 @@ fn ensure_game_dir(game_dir: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// 探测游戏目录。
+///
+/// 优先级：编辑器自身所在目录 → 上一级/上两级 → 当前工作目录 → 配置里记录的目录
+/// → Steam / Epic / 常见路径兜底。具体顺序与理由见 `config::detect_game_dir`。
 #[tauri::command]
 pub fn detect_game_dir() -> Option<String> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.to_path_buf());
-            // exe 放在游戏目录的上一级时也能命中。
-            if let Some(parent) = dir.parent() {
-                candidates.push(parent.to_path_buf());
-                // 编辑器放在 tools\ 之类的子目录时再往上一级。
-                if let Some(grand) = parent.parent() {
-                    candidates.push(grand.to_path_buf());
-                }
-            }
+    config::detect_game_dir()
+}
+
+/// 读取编辑器配置（游戏目录等），供前端启动时直接复用。
+#[tauri::command]
+pub fn load_config() -> config::Config {
+    config::load()
+}
+
+/// 写入编辑器配置。`game_dir` 传空字符串表示不改这一项。
+#[tauri::command]
+pub fn save_config(
+    game_dir: Option<String>,
+    last_dir_hint: Option<String>,
+) -> Result<config::Config, String> {
+    let mut cfg = config::load();
+    if let Some(dir) = game_dir {
+        if !dir.trim().is_empty() {
+            cfg.game_dir = Some(dir);
         }
     }
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd);
+    if let Some(hint) = last_dir_hint {
+        if !hint.trim().is_empty() {
+            cfg.last_dir_hint = Some(hint);
+        }
     }
-    candidates.extend(steam_candidates());
-    candidates.extend(epic_candidates());
-    candidates.extend(common_candidates());
-    candidates
-        .into_iter()
-        .find(|dir| dir.join("Astral Ascent.exe").is_file())
-        .map(|dir| dir.to_string_lossy().to_string())
+    config::save(&cfg)?;
+    Ok(cfg)
+}
+
+/// 配置文件的实际路径，用于在设置页面上告诉用户配置存在哪。
+#[tauri::command]
+pub fn config_location() -> String {
+    config::config_path().to_string_lossy().to_string()
 }
 
 /// 通过 `reg query` 读取注册表字符串值（不引入额外依赖）。
@@ -117,8 +135,9 @@ fn reg_query_value(key: &str, value: &str) -> Option<String> {
     None
 }
 
-/// Steam 库里的常见安装位置（含 HKCU 注册表里的 SteamPath 与 libraryfolders.vdf 中的其它库）。
-fn steam_candidates() -> Vec<PathBuf> {
+/// Steam 库根目录（HKCU 注册表里的 SteamPath 与常见安装位置）。
+/// `config` 模块会用它来找 Steam 云存档目录。
+pub fn steam_roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
     if let Some(p) = reg_query_value(r"HKCU\Software\Valve\Steam", "SteamPath") {
         roots.push(PathBuf::from(p));
@@ -126,13 +145,23 @@ fn steam_candidates() -> Vec<PathBuf> {
     if let Ok(pf) = std::env::var("ProgramFiles(x86)") {
         roots.push(PathBuf::from(pf).join("Steam"));
     }
+    roots
+}
+
+/// Steam 库里的常见安装位置（含 HKCU 注册表里的 SteamPath 与 libraryfolders.vdf 中的其它库）。
+pub fn steam_candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for root in roots {
+    for root in steam_roots() {
         let vdf = root.join("steamapps").join("libraryfolders.vdf");
         if let Ok(text) = std::fs::read_to_string(&vdf) {
             for line in text.lines() {
                 if let Some(path) = extract_vdf_path(line) {
-                    out.push(PathBuf::from(path).join("steamapps").join("common").join("Astral Ascent"));
+                    out.push(
+                        PathBuf::from(path)
+                            .join("steamapps")
+                            .join("common")
+                            .join("Astral Ascent"),
+                    );
                 }
             }
         }
@@ -152,7 +181,7 @@ fn extract_vdf_path(line: &str) -> Option<String> {
 }
 
 /// Epic 的常见安装位置（从启动器清单里读取 InstallLocation）。
-fn epic_candidates() -> Vec<PathBuf> {
+pub fn epic_candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(pd) = std::env::var("ProgramData") {
         let manifests = PathBuf::from(pd)
@@ -190,11 +219,15 @@ fn extract_epic_install(text: &str) -> Option<String> {
 }
 
 /// 其它常见硬编码位置兜底。
-fn common_candidates() -> Vec<PathBuf> {
+pub fn common_candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
     for drive in ["C:", "D:", "E:", "F:"] {
-        out.push(PathBuf::from(format!("{drive}\\Program Files (x86)\\Steam\\steamapps\\common\\Astral Ascent")));
-        out.push(PathBuf::from(format!("{drive}\\SteamLibrary\\steamapps\\common\\Astral Ascent")));
+        out.push(PathBuf::from(format!(
+            "{drive}\\Program Files (x86)\\Steam\\steamapps\\common\\Astral Ascent"
+        )));
+        out.push(PathBuf::from(format!(
+            "{drive}\\SteamLibrary\\steamapps\\common\\Astral Ascent"
+        )));
         out.push(PathBuf::from(format!("{drive}\\Games\\Astral Ascent")));
     }
     out
@@ -283,7 +316,10 @@ pub fn verify(game_dir: String) -> Result<VerifyReport, String> {
     let message = if baseline.is_none() {
         "尚未初始化基准：点「初始化基准」以记录当前游戏数据的原值并备份".to_string()
     } else if !ok {
-        format!("有 {} 项在当前游戏数据中找不到，已自动禁用（可能是游戏版本变化）", missing.len())
+        format!(
+            "有 {} 项在当前游戏数据中找不到，已自动禁用（可能是游戏版本变化）",
+            missing.len()
+        )
     } else {
         "数据文件与基准一致，全部可编辑".to_string()
     };
@@ -362,87 +398,62 @@ pub fn apply_all(
         backup::init_baseline(&dir)?;
     }
 
-    // 落盘前先留一份当前状态，方便撤销。
+    // 预览不会创建副本；真正应用前才为新增数据 Mod 文件补齐原始来源。
+    for file in plan::target_files(&values, &patches, &reset_files, edits.as_ref()) {
+        backup::ensure_initial_file(&dir, &file)?;
+    }
+
+    // 先算目标内容，再决定要不要落盘。
+    // 这样两件事都能做到：① 预设补丁覆盖手动编辑（需求 3）；
+    // ② 算出来和当前磁盘一样就既不备份也不写（需求 6）。
+    let plan = plan::build_plan(&dir, &values, &patches, &reset_files, edits.as_ref())?;
+
+    let targets: Vec<&plan::PlannedFile> = plan.files.iter().filter(|f| f.changed).collect();
+    if targets.is_empty() {
+        return Ok(ApplyResult {
+            ok: true,
+            message: if plan.total_changes == 0 {
+                "当前编辑与游戏数据完全一致，没有需要保存的改动".to_string()
+            } else {
+                format!(
+                    "识别到 {} 处编辑，但游戏数据里已经是这些值了，无需重复保存",
+                    plan.total_changes
+                )
+            },
+            backup_id: None,
+            written: 0,
+            skipped: plan.skipped,
+            warnings: plan.warnings,
+            patches: plan.patches,
+            no_change: true,
+        });
+    }
+
+    // 真有改动才留备份。
     let meta = backup::create_backup(&dir, "应用修改前")?;
     backup::rotate_backups(&dir, 10);
 
-    // 本次要动的文件 = 参数文件 + 所选功能补丁的文件 + 用户编辑涉及的文件
-    // + 需要回到原版的文件。最后一项保证「取消勾选某个功能」也会把对应数据还原成原版。
-    let mut targets: BTreeSet<String> = BTreeSet::new();
-    for id in values.keys() {
-        if let Some(def) = params::find(id) {
-            targets.insert(def.file.to_string());
-        }
-    }
-    for payload in &patches {
-        targets.insert(payload.target.clone());
-    }
-    if let Some(edits) = &edits {
-        for file in edits.touched_files() {
-            targets.insert(file.to_string());
-        }
-    }
-    for file in &reset_files {
-        targets.insert(file.clone());
-    }
-
     let mut written = 0usize;
-    let mut skipped = Vec::new();
-    let mut warnings = Vec::new();
-    let mut reports = Vec::new();
-
-    for file in targets {
-        backup::ensure_initial_file(&dir, &file)?;
-
-        // 从「原始版本」重建，这样取消勾选某项功能时也能干净回到原版。
-        let mut root = backup::load_source(&dir, &file)?;
-
-        for (id, value) in &values {
-            let Some(def) = params::find(id) else { continue };
-            if def.file != file {
-                continue;
-            }
-            if game_data::read(&root, def.loc).is_none() {
-                skipped.push(def.label.to_string());
-                continue;
-            }
-            game_data::write(&mut root, def.loc, *value, def.is_int)?;
-            written += 1;
-        }
-
-        for payload in patches.iter().filter(|p| p.target == file) {
-            let report = features::apply_patch(&mut root, payload);
-            written += report.applied;
-            if !report.mismatched.is_empty() {
-                warnings.push(format!(
-                    "{}：{} 处数据与补丁来源不一致（游戏版本可能不同），已按补丁写入",
-                    report.id,
-                    report.mismatched.len()
-                ));
-            }
-            if !report.failed.is_empty() {
-                warnings.push(format!("{}：{} 处写入失败（路径在当前版本不存在）",
-                                      report.id, report.failed.len()));
-            }
-            reports.push(report);
-        }
-
-        // 新页面的用户编辑（武器/法术/房间/附魔/催化/毒液/植物商人）。
-        if let Some(edits) = &edits {
-            let mut edit_report = catalog::EditReport::default();
-            catalog::apply_edits_for_file(&mut root, &file, edits, &mut edit_report);
-            written += edit_report.applied;
-            for item in edit_report.skipped {
-                skipped.push(item);
-            }
-        }
-
-        game_data::save(&dir, &file, &root)?;
+    for planned in &targets {
+        game_data::save(&dir, &planned.file, &planned.root)?;
+        written += planned.changes.len();
     }
 
-    let mut message = format!("已写入 {written} 处改动，重开游戏后生效");
-    if !skipped.is_empty() {
-        message.push_str(&format!("；跳过 {} 项（当前版本无此键）", skipped.len()));
+    let mut message = format!(
+        "已写入 {written} 处改动（{} 个文件），重开游戏后生效",
+        targets.len()
+    );
+    if !plan.skipped.is_empty() {
+        message.push_str(&format!(
+            "；跳过 {} 项（当前版本无此键）",
+            plan.skipped.len()
+        ));
+    }
+    let overridden: usize = targets.iter().map(|f| f.preset_overridden).sum();
+    if overridden > 0 {
+        message.push_str(&format!(
+            "；{overridden} 处手动编辑被 Mod 预设覆盖（预设优先）"
+        ));
     }
 
     Ok(ApplyResult {
@@ -450,10 +461,47 @@ pub fn apply_all(
         message,
         backup_id: Some(meta.id),
         written,
-        skipped,
-        warnings,
-        patches: reports,
+        skipped: plan.skipped,
+        warnings: plan.warnings,
+        patches: plan.patches,
+        no_change: false,
     })
+}
+
+/// 预览本次会写哪些内容（git diff 风格），不落盘、不备份。
+///
+/// 设置页面用它展示「具体修改了什么」，也能在点「应用修改」前提示
+/// 「和当前状态相同，无需保存」（需求 5 + 需求 6）。
+#[tauri::command]
+pub fn preview_changes(
+    game_dir: String,
+    values: HashMap<String, f64>,
+    patches: Vec<PatchPayload>,
+    reset_files: Vec<String>,
+    edits: Option<catalog::Edits>,
+) -> Result<plan::DiffReport, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    let built = plan::build_plan(&dir, &values, &patches, &reset_files, edits.as_ref())?;
+    Ok(plan::to_report(&built))
+}
+
+/// 打开游戏存档目录（需求 7）。
+#[tauri::command]
+pub fn open_save_dir() -> Result<String, String> {
+    let dir = config::find_save_dir().ok_or_else(|| {
+        "没有找到游戏存档目录（可能还没进过游戏，或者使用了非默认位置）".to_string()
+    })?;
+    std::process::Command::new("explorer")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("打开资源管理器失败：{e}"))?;
+    Ok(format!("已打开存档目录：{}", dir.display()))
+}
+
+/// 查询游戏存档目录路径（找不到返回空字符串），用于按钮提示。
+#[tauri::command]
+pub fn save_dir_path() -> String {
+    config::save_dir_string().unwrap_or_default()
 }
 
 /// 检查哪些功能补丁当前已经生效（用于启动时同步勾选状态）。
@@ -526,8 +574,8 @@ pub fn restore_all(game_dir: String) -> Result<String, String> {
 #[tauri::command]
 pub fn restore_param(game_dir: String, id: String) -> Result<String, String> {
     let dir = ensure_game_dir(&game_dir)?;
-    let baseline = backup::load_baseline(&dir)
-        .ok_or_else(|| "尚未初始化基准，无法单项还原".to_string())?;
+    let baseline =
+        backup::load_baseline(&dir).ok_or_else(|| "尚未初始化基准，无法单项还原".to_string())?;
     if backup::restore_param_to_baseline(&dir, &baseline, &id) {
         Ok("已还原该项的原始值".to_string())
     } else {

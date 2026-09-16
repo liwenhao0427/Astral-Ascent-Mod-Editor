@@ -2,20 +2,29 @@
 
 mod backup;
 mod catalog;
+mod catalog_edit;
 mod commands;
+mod config;
 mod features;
 mod game_data;
 mod params;
+mod plan;
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::detect_game_dir,
+            commands::load_config,
+            commands::save_config,
+            commands::config_location,
             commands::verify,
             commands::init_baseline,
             commands::launch_game,
+            commands::open_save_dir,
+            commands::save_dir_path,
             commands::apply_all,
+            commands::preview_changes,
             commands::check_patches,
             commands::list_catalog,
             commands::save_editor_state,

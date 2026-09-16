@@ -1,11 +1,12 @@
-//! 新版「数据 Mod」页面的数据目录与编辑应用。
+//! 新版「数据 Mod」页面的数据目录。
 //!
-//! 分两部分：
-//! 1. [`list_catalog`]：从游戏当前数据文件实时提取可编辑条目
-//!    （武器被动 / 法术 / 房间 / 附魔 / 出门催化），供前端渲染列表；
-//! 2. [`apply_edits_for_file`]：把用户在七个页面上做的编辑写进数据文件。
-//!    所有写入都以「原始备份」为基础重建（由 commands::apply_all 统一调度），
-//!    因此用户取消某个编辑后，对应数据会干净地回到原版。
+//! 职责：从游戏数据文件里提取可编辑条目（武器被动 / 法术 / 房间 / 附魔 /
+//! 出门催化 / 毒液 / 植物商人），供前端渲染列表；以及 `mods/editor_state.json`
+//! 的界面状态读写。
+//!
+//! 实际写入逻辑在 [`crate::catalog_edit`]（从本文件拆出，避免单个文件过长）。
+//! 所有写入都以「原始备份」为基础重建（由 commands::apply_all 统一调度），
+//! 因此用户取消某个编辑后，对应数据会干净地回到原版。
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,6 +15,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::backup;
+
+/// 编辑应用模块的公开接口，保持 `catalog::apply_edits_for_file` 这类旧调用路径可用。
+pub use crate::catalog_edit::{apply_edits_for_file, collect_edit_pointers};
 
 /// 新页面会触碰的数据文件（用于「还原未选中文件」与设置页的文件状态展示）。
 pub const MANAGED_FILES: &[&str] = &[
@@ -228,7 +232,7 @@ fn strip_tags(text: &str) -> String {
 // c2array 的 data 是 data[列][行][单元格] 三层结构（与 game_data::Loc::Cell 一致：
 // 第一个下标是列，第二个是行）。下面的访问器统一用 (row, col) 语义，内部先列后行。
 
-fn cell_str(root: &Value, row: usize, col: usize) -> String {
+pub(crate) fn cell_str(root: &Value, row: usize, col: usize) -> String {
     root.get("data")
         .and_then(|d| d.get(col))
         .and_then(|r| r.get(row))
@@ -243,7 +247,7 @@ fn cell_str(root: &Value, row: usize, col: usize) -> String {
         .to_string()
 }
 
-fn cell_num(root: &Value, row: usize, col: usize) -> Option<f64> {
+pub(crate) fn cell_num(root: &Value, row: usize, col: usize) -> Option<f64> {
     root.get("data")
         .and_then(|d| d.get(col))
         .and_then(|r| r.get(row))
@@ -256,7 +260,7 @@ fn cell_num(root: &Value, row: usize, col: usize) -> Option<f64> {
         })
 }
 
-fn cell_value(root: &Value, row: usize, col: usize) -> Value {
+pub(crate) fn cell_value(root: &Value, row: usize, col: usize) -> Value {
     root.get("data")
         .and_then(|d| d.get(col))
         .and_then(|r| r.get(row))
@@ -270,7 +274,12 @@ fn cell_value(root: &Value, row: usize, col: usize) -> Value {
         .unwrap_or(Value::Null)
 }
 
-fn set_cell(root: &mut Value, row: usize, col: usize, value: Value) -> Result<(), String> {
+pub(crate) fn set_cell(
+    root: &mut Value,
+    row: usize,
+    col: usize,
+    value: Value,
+) -> Result<(), String> {
     let slot = root
         .get_mut("data")
         .and_then(|d| d.as_array_mut())
@@ -294,7 +303,7 @@ fn set_cell(root: &mut Value, row: usize, col: usize, value: Value) -> Result<()
     }
 }
 
-fn num_value(v: f64) -> Value {
+pub(crate) fn num_value(v: f64) -> Value {
     if v.fract() == 0.0 && v.abs() < 9e15 {
         Value::Number(serde_json::Number::from(v as i64))
     } else {
@@ -305,14 +314,14 @@ fn num_value(v: f64) -> Value {
 }
 
 /// c2dictionary 取字符串。
-fn dict_str(root: &Value, key: &str) -> Option<String> {
+pub(crate) fn dict_str(root: &Value, key: &str) -> Option<String> {
     root.get("data")?.get(key)?.as_str().map(|s| s.to_string())
 }
 
 // ── 列表提取 ──────────────────────────────────────────────
 
 /// spellbook 字符串按 `|` 分段后替换某一段（保留原有空白风格）。
-fn replace_segment(raw: &str, index: usize, new_text: &str) -> String {
+pub(crate) fn replace_segment(raw: &str, index: usize, new_text: &str) -> String {
     let mut parts: Vec<String> = raw.split('|').map(|s| s.to_string()).collect();
     if let Some(seg) = parts.get_mut(index) {
         let trimmed = seg.trim();
@@ -326,7 +335,7 @@ fn replace_segment(raw: &str, index: usize, new_text: &str) -> String {
 }
 
 /// 解析 Progression token："10_1;20_1" → [(10,1),(20,1)]。
-fn parse_token(raw: &str) -> Vec<(f64, f64)> {
+pub(crate) fn parse_token(raw: &str) -> Vec<(f64, f64)> {
     raw.split(';')
         .filter_map(|pair| {
             let mut it = pair.splitn(2, '_');
@@ -337,7 +346,7 @@ fn parse_token(raw: &str) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn build_token(pairs: &[(f64, f64)]) -> String {
+pub(crate) fn build_token(pairs: &[(f64, f64)]) -> String {
     pairs
         .iter()
         .map(|(l, v)| format!("{}_{}", fmt_num(*l), fmt_num(*v)))
@@ -345,7 +354,7 @@ fn build_token(pairs: &[(f64, f64)]) -> String {
         .join(";")
 }
 
-fn fmt_num(v: f64) -> String {
+pub(crate) fn fmt_num(v: f64) -> String {
     if v.fract() == 0.0 {
         format!("{}", v as i64)
     } else {
@@ -366,7 +375,9 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
     let hithandler = load("array_hithandler.json")?;
 
     let loc = |key: &str| -> String {
-        dict_str(&loca, key).map(|s| strip_tags(&s)).unwrap_or_default()
+        dict_str(&loca, key)
+            .map(|s| strip_tags(&s))
+            .unwrap_or_default()
     };
 
     // 武器被动：按 (英雄, 武器, 被动) 三元组，名字按 heroes*100+weapon*10+passive 取本地化。
@@ -508,29 +519,28 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
     let venom = find_venom(&hithandler);
 
     // 植物商人：array_botanist 按 stats tag（col 4）定位，数值在 col 5。
-    let botanist = load("array_botanist.json").ok()
-        .map(|botanist| {
-            let rows = botanist
-                .get("data")
-                .and_then(|d| d.as_array())
-                .and_then(|cols| cols.first())
-                .and_then(|c| c.as_array())
-                .map(|a| a.len())
-                .unwrap_or(0);
-            let find = |tag: &str| {
-                for row in 1..rows {
-                    if cell_str(&botanist, row, 4) == tag {
-                        return cell_num(&botanist, row, 5).unwrap_or(0.0);
-                    }
+    let botanist = load("array_botanist.json").ok().map(|botanist| {
+        let rows = botanist
+            .get("data")
+            .and_then(|d| d.as_array())
+            .and_then(|cols| cols.first())
+            .and_then(|c| c.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+        let find = |tag: &str| {
+            for row in 1..rows {
+                if cell_str(&botanist, row, 4) == tag {
+                    return cell_num(&botanist, row, 5).unwrap_or(0.0);
                 }
-                0.0
-            };
-            BotanistInfo {
-                relic_slot: find("relicSlot"),
-                blessing_reroll: find("perkReroll"),
-                telescope_reroll: find("telescopeReroll"),
             }
-        });
+            0.0
+        };
+        BotanistInfo {
+            relic_slot: find("relicSlot"),
+            blessing_reroll: find("perkReroll"),
+            telescope_reroll: find("telescopeReroll"),
+        }
+    });
 
     Ok(Catalog {
         weapons,
@@ -563,261 +573,6 @@ fn find_venom(hithandler: &Value) -> Option<VenomInfo> {
     None
 }
 
-// ── 编辑应用 ──────────────────────────────────────────────
-
-/// 在「原始版本重建」出来的 root 上应用某一文件的编辑。
-/// 返回的报告并入 apply_all 的统计。
-pub fn apply_edits_for_file(
-    root: &mut Value,
-    file: &str,
-    edits: &Edits,
-    report: &mut EditReport,
-) {
-    match file {
-        "array_arsenal.json" => apply_weapons(root, edits, report),
-        "dictionary_spellbook.json" => apply_spells(root, edits, report),
-        "array_roombalancing.json" => apply_rooms(root, edits, report),
-        "array_modificatorsbook.json" => apply_enchants(root, edits, report),
-        "array_voidcatalyst.json" => apply_catalysts(root, edits, report),
-        "array_hithandler.json" => apply_venom(root, edits, report),
-        "array_botanist.json" => apply_botanist(root, edits, report),
-        _ => {}
-    }
-}
-
-fn apply_weapons(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    if edits.weapons.is_empty() {
-        return;
-    }
-    let want: std::collections::HashSet<&String> = edits.weapons.iter().collect();
-    let rows = root
-        .get("data")
-        .and_then(|d| d.as_array())
-        .and_then(|cols| cols.first())
-        .and_then(|c| c.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    for row in 1..rows {
-        let key = format!(
-            "{}_{}_{}",
-            cell_num(root, row, 0).unwrap_or(-1.0) as i64,
-            cell_num(root, row, 1).unwrap_or(-1.0) as i64,
-            cell_num(root, row, 2).unwrap_or(-1.0) as i64
-        );
-        if want.contains(&key) {
-            if set_cell(root, row, 6, num_value(1.0)).is_ok() {
-                report.applied += 1;
-            } else {
-                report.skipped.push(format!("武器被动 {key}"));
-            }
-        }
-    }
-}
-
-fn apply_spells(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    for (key, mana) in &edits.spells {
-        // 前端只传数字 id，spellbook 的键是 spell_<id>，这里统一补前缀。
-        let full_key = if key.starts_with("spell_") {
-            key.clone()
-        } else {
-            format!("spell_{key}")
-        };
-        let Some(raw) = dict_str(root, &full_key) else {
-            report.skipped.push(format!("法术 {full_key}"));
-            continue;
-        };
-        let new_raw = replace_segment(&raw, 2, &fmt_num(*mana));
-        if let Some(map) = root.get_mut("data").and_then(|d| d.as_object_mut()) {
-            map.insert(full_key, Value::String(new_raw));
-            report.applied += 1;
-        }
-    }
-}
-
-fn apply_rooms(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    if edits.rooms.is_empty() {
-        return;
-    }
-    let rows = root
-        .get("data")
-        .and_then(|d| d.as_array())
-        .and_then(|cols| cols.first())
-        .and_then(|c| c.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    for (room_id, weight) in &edits.rooms {
-        let target = room_id.parse::<f64>().ok();
-        let mut done = false;
-        for row in 1..rows {
-            if target == cell_num(root, row, 0) {
-                if set_cell(root, row, 2, num_value(*weight)).is_ok() {
-                    report.applied += 1;
-                } else {
-                    report.skipped.push(format!("房间 {room_id}"));
-                }
-                done = true;
-                break;
-            }
-        }
-        if !done {
-            report.skipped.push(format!("房间 {room_id}"));
-        }
-    }
-}
-
-fn apply_enchants(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    for (row_key, edit) in &edits.enchants {
-        let Ok(row) = row_key.parse::<usize>() else {
-            report.skipped.push(format!("附魔行 {row_key}"));
-            continue;
-        };
-        let mut changed = 0;
-        for (col, field) in [
-            (0usize, edit.trigger.clone()),
-            (1, edit.cond.clone()),
-            (2, edit.effect.clone()),
-        ] {
-            if let Some(text) = field {
-                if set_cell(root, row, col, Value::String(text)).is_ok() {
-                    changed += 1;
-                }
-            }
-        }
-        if let Some(value) = &edit.value {
-            if set_cell(root, row, 3, value.clone()).is_ok() {
-                changed += 1;
-            }
-        }
-        if changed > 0 {
-            report.applied += changed;
-        } else {
-            report.skipped.push(format!("附魔行 {row_key}"));
-        }
-    }
-}
-
-fn apply_catalysts(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    if edits.catalysts.is_empty() && edits.summon_count.is_none() {
-        return;
-    }
-    let checked: std::collections::HashSet<&String> = edits.catalysts.iter().collect();
-    let rows = root
-        .get("data")
-        .and_then(|d| d.as_array())
-        .and_then(|cols| cols.get(2))
-        .and_then(|c| c.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    for row in 1..rows {
-        let ability = cell_str(root, row, 2);
-        if ability.is_empty() {
-            continue;
-        }
-        let mut pairs = parse_token(&cell_str(root, row, 14));
-        if pairs.is_empty() {
-            continue;
-        }
-        let mut changed = false;
-
-        // 灵体伙伴出门数量：token 中 level=20 那一对的值。
-        if Some(&ability) == Some(&"startBuff_randomNPCSummon".to_string()) {
-            if let Some(count) = edits.summon_count {
-                if let Some(pair) = pairs.iter_mut().find(|(l, _)| *l == 20.0) {
-                    if pair.1 != count {
-                        pair.1 = count;
-                        changed = true;
-                    }
-                }
-            }
-        }
-
-        // 勾选的催化：解锁等级全部 → 1（数值保持原版）。
-        if checked.contains(&ability) {
-            for pair in pairs.iter_mut() {
-                if pair.0 != 1.0 {
-                    pair.0 = 1.0;
-                    changed = true;
-                }
-            }
-        }
-
-        if changed {
-            // 把 token 同步回各档位列：4/6/8/10/12 = 等级，5/7/9/11/13 = 数值。
-            for (i, (level, value)) in pairs.iter().enumerate() {
-                if i > 4 {
-                    break;
-                }
-                let _ = set_cell(root, row, 4 + i * 2, num_value(*level));
-                let _ = set_cell(root, row, 5 + i * 2, num_value(*value));
-            }
-            if set_cell(root, row, 14, Value::String(build_token(&pairs))).is_ok() {
-                report.applied += 1;
-            } else {
-                report.skipped.push(format!("催化 {ability}"));
-            }
-        }
-    }
-}
-
-fn apply_venom(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    let Some(damage) = edits.venom_damage else {
-        return;
-    };
-    let rows = root
-        .get("data")
-        .and_then(|d| d.as_array())
-        .and_then(|cols| cols.first())
-        .and_then(|c| c.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    for row in 1..rows {
-        if cell_str(root, row, 0) == "effect_poison" {
-            for col in [7usize, 8] {
-                if set_cell(root, row, col, num_value(damage)).is_ok() {
-                    report.applied += 1;
-                } else {
-                    report.skipped.push(format!("毒液第 {col} 列"));
-                }
-            }
-            return;
-        }
-    }
-    report.skipped.push("毒液（effect_poison 行）".to_string());
-}
-
-fn apply_botanist(root: &mut Value, edits: &Edits, report: &mut EditReport) {
-    let rows = root
-        .get("data")
-        .and_then(|d| d.as_array())
-        .and_then(|cols| cols.first())
-        .and_then(|c| c.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    let want: [(&str, Option<f64>); 3] = [
-        ("relicSlot", edits.relic_slots),
-        ("perkReroll", edits.blessing_reroll),
-        ("telescopeReroll", edits.telescope_reroll),
-    ];
-    for (tag, value) in want {
-        let Some(value) = value else { continue };
-        let mut done = false;
-        for row in 1..rows {
-            if cell_str(root, row, 4) == tag {
-                if set_cell(root, row, 5, num_value(value)).is_ok() {
-                    report.applied += 1;
-                } else {
-                    report.skipped.push(format!("植物商人 {tag}"));
-                }
-                done = true;
-                break;
-            }
-        }
-        if !done {
-            report.skipped.push(format!("植物商人 {tag}"));
-        }
-    }
-}
-
 // ── 编辑状态存取（mods/editor_state.json） ────────────────
 
 const STATE_REL: &str = "mods/editor_state.json";
@@ -839,17 +594,13 @@ pub fn load_state(game_dir: &Path) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     const REAL_GAME: &str = r"E:\project\Astral.Ascent.Build.25134351";
 
     #[test]
     fn strip_tags_works() {
         assert_eq!(strip_tags("[font=X]火球[/font]"), "火球");
-        assert_eq!(
-            strip_tags("[color=#fff]N°101[/color]（T1）"),
-            "N°101（T1）"
-        );
+        assert_eq!(strip_tags("[color=#fff]N°101[/color]（T1）"), "N°101（T1）");
         assert_eq!(strip_tags("无标签{占位}"), "无标签{占位}");
     }
 
@@ -867,59 +618,6 @@ mod tests {
             replace_segment(raw, 2, "1"),
             "Anim_CSPELL_1| 0 | 1 ||6 | |+|4||fire|155|1-9"
         );
-    }
-
-    #[test]
-    fn spell_edit_adds_prefix() {
-        // 前端只传数字 id，应用时必须补上 spell_ 前缀。
-        let mut root = json!({"c2dictionary": true, "data": {
-            "spell_57": "Anim_CSPELL_1| 0 | 2 ||6 | |+|4||fire|155|1-9"
-        }});
-        let mut edits = Edits::default();
-        edits.spells.insert("57".to_string(), 1.0);
-        let mut report = EditReport::default();
-        apply_spells(&mut root, &edits, &mut report);
-        assert_eq!(report.applied, 1);
-        assert_eq!(
-            dict_str(&root, "spell_57").unwrap(),
-            "Anim_CSPELL_1| 0 | 1 ||6 | |+|4||fire|155|1-9"
-        );
-    }
-
-    #[test]
-    fn real_game_spell_edit_roundtrip() {
-        let dir = Path::new(REAL_GAME);
-        if !dir.is_dir() {
-            return;
-        }
-        let catalog = list_catalog(dir).expect("目录提取应成功");
-        let spell = catalog.spells.iter().find(|s| s.mana.is_some()).unwrap();
-        let mut root = crate::backup::load_source(dir, "dictionary_spellbook.json").unwrap();
-        let target = spell.mana.unwrap() + 1.0;
-        let mut edits = Edits::default();
-        edits.spells.insert(spell.id.to_string(), target);
-        let mut report = EditReport::default();
-        apply_spells(&mut root, &edits, &mut report);
-        assert_eq!(report.applied, 1, "法术编辑应命中 spell_{}", spell.id);
-        let raw = dict_str(&root, &format!("spell_{}", spell.id)).unwrap();
-        let mana: f64 = raw.split('|').nth(2).unwrap().trim().parse().unwrap();
-        assert_eq!(mana, target);
-    }
-
-    #[test]
-    fn edits_semantics() {
-        // c2array：data[列][行]，row0 为表头；col0=id、col1=类型、col2=权重。
-        let mut root = json!({"c2array": true, "data": [
-            [["ROOM ID"],[2]],
-            [["Type"],["yaleeKingdom"]],
-            [["weight"],[1]]
-        ]});
-        let mut edits = Edits::default();
-        edits.rooms.insert("2".to_string(), 0.0);
-        let mut report = EditReport::default();
-        apply_rooms(&mut root, &edits, &mut report);
-        assert_eq!(report.applied, 1);
-        assert_eq!(cell_num(&root, 1, 2), Some(0.0));
     }
 
     #[test]

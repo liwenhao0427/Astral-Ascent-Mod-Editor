@@ -15,6 +15,18 @@ use serde::{Deserialize, Serialize};
 use crate::game_data;
 use crate::params;
 
+/// 所有编辑器可能写入的数据文件。备份、基准和还原必须覆盖参数页之外的
+/// 数据 Mod 文件，否则应用新页面后无法完整回滚。
+fn managed_files() -> Vec<&'static str> {
+    let mut files = params::managed_files();
+    for file in crate::catalog::MANAGED_FILES {
+        if !files.contains(file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
 const BASELINE_REL: &str = "mods/baseline.json";
 const BACKUP_REL: &str = "mods/backup";
 const INITIAL_ID: &str = "initial";
@@ -66,7 +78,7 @@ pub fn init_baseline(game_dir: &Path) -> Result<Baseline, String> {
         ..Default::default()
     };
 
-    for file in params::managed_files() {
+    for file in managed_files() {
         let root = game_data::load(game_dir, file)?;
         baseline
             .signatures
@@ -108,7 +120,7 @@ fn create_backup_with_id(game_dir: &Path, id: &str, note: &str) -> Result<Backup
     fs::create_dir_all(&dir).map_err(|e| format!("创建备份目录失败：{e}"))?;
 
     let mut copied = Vec::new();
-    for file in params::managed_files() {
+    for file in managed_files() {
         let source = game_data::data_path(game_dir, file);
         if !source.is_file() {
             continue;
@@ -167,10 +179,7 @@ pub fn restore_backup(game_dir: &Path, id: &str) -> Result<usize, String> {
 /// 应用前的安全备份；超过 10 个时删掉最旧的（保留 initial）。
 pub fn rotate_backups(game_dir: &Path, keep: usize) {
     let backups = list_backups(game_dir);
-    let mut removable: Vec<_> = backups
-        .into_iter()
-        .filter(|b| b.id != INITIAL_ID)
-        .collect();
+    let mut removable: Vec<_> = backups.into_iter().filter(|b| b.id != INITIAL_ID).collect();
     if removable.len() <= keep {
         return;
     }

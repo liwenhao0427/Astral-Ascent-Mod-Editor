@@ -54,7 +54,11 @@ pub fn set_pointer(root: &mut Value, pointer: &str, value: Value) -> Result<(), 
                 .get_mut(token)
                 .ok_or_else(|| format!("路径不存在：{pointer}"))?,
             Value::Array(items) => items
-                .get_mut(token.parse::<usize>().map_err(|_| format!("索引无效：{token}"))?)
+                .get_mut(
+                    token
+                        .parse::<usize>()
+                        .map_err(|_| format!("索引无效：{token}"))?,
+                )
                 .ok_or_else(|| format!("路径越界：{pointer}"))?,
             _ => return Err(format!("路径不可达：{pointer}")),
         };
@@ -145,8 +149,15 @@ mod tests {
         if !dir.is_dir() {
             return;
         }
-        for id in ["voidcatalyst_echo16", "botanist_halo8", "modificatorsbook_curse_venom"] {
-            let path = std::path::Path::new("..").join("ui").join("presets").join(id.to_string() + ".json");
+        for id in [
+            "voidcatalyst_echo16",
+            "botanist_halo8",
+            "modificatorsbook_curse_venom",
+        ] {
+            let path = std::path::Path::new("..")
+                .join("ui")
+                .join("presets")
+                .join(id.to_string() + ".json");
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };

@@ -14,6 +14,9 @@
     backups: [],
     savedPageState: null, // mods/editor_state.json 里的页面状态
     hydrated: false,      // 是否已经把页面状态恢复过一次
+    config: null,         // 编辑器配置（%APPDATA%\AstralAscentModEditor\config.json）
+    diff: null,           // 最近一次改动预览（git diff 风格）
+    saveDir: "",          // 游戏存档目录
   };
 
   // 数据 Mod 页面能触碰的文件（与后端 catalog::MANAGED_FILES 一致）。
@@ -100,23 +103,58 @@
       item.classList.add("active");
       $("view-" + item.dataset.view).classList.add("active");
       if (item.dataset.view === "backup") loadBackups();
+      // 需求 5：进设置页自动刷新一次改动预览。
+      if (item.dataset.view === "settings") previewChanges();
     });
   });
 
   // ── 游戏目录与校验 ─────────────────────────────────────
+  // 需求 2：选过的目录写进配置，下次启动直接复用，不用再选。
   async function pickDirectory() {
-    const picked = await dialog.open({ directory: true, multiple: false, title: "选择游戏根目录" });
+    const opts = { directory: true, multiple: false, title: "选择游戏根目录" };
+    if (state.config?.last_dir_hint) opts.defaultPath = state.config.last_dir_hint;
+    const picked = await dialog.open(opts);
     if (typeof picked === "string") {
       $("gamePath").value = picked;
+      await saveConfig(picked);
       await verify();
     }
   }
 
+  /** 把游戏目录写进编辑器配置（%APPDATA%\AstralAscentModEditor\config.json）。 */
+  async function saveConfig(gameDir) {
+    try {
+      state.config = await invoke("save_config", { gameDir, lastDirHint: gameDir });
+      renderConfigInfo();
+    } catch (err) {
+      console.error("写入配置失败", err);
+    }
+  }
+
+  function renderConfigInfo() {
+    const el = $("configInfo");
+    if (!el) return;
+    if (!state.config) {
+      el.textContent = "配置读取中…";
+      return;
+    }
+    el.textContent = state.config.game_dir
+      ? `已记住游戏目录：${state.config.game_dir}`
+      : "尚未记住游戏目录（选择一次后会自动记住）";
+  }
+
+  /**
+   * 需求 1：优先尝试编辑器自身所在目录。
+   * 顺序由后端 `detect_game_dir` 决定：编辑器目录 → 上级目录 → 工作目录
+   * → 配置记录的目录 → Steam / Epic / 常见路径。
+   */
   async function detect() {
     try {
       const found = await invoke("detect_game_dir");
       if (found) {
         $("gamePath").value = found;
+        // 自动探测到的目录也记下来，下次启动省一次扫描。
+        if (state.config?.game_dir !== found) await saveConfig(found);
         await verify();
         return;
       }
@@ -163,7 +201,7 @@
       // 数据 Mod 页面的实时条目。
       try {
         const catalog = await invoke("list_catalog", { gameDir: dir });
-        pages.setCatalog(catalog);
+        await pages.setCatalog(catalog);
       } catch (err) {
         console.error(err);
         toast("数据条目加载失败：" + err, "bad");
@@ -305,6 +343,142 @@
     return values;
   }
 
+  // ── 改动预览（需求 5：git diff 风格） ───────────────────
+  /** 收集当前界面的完整改动载荷，供预览与应用两处共用。 */
+  function collectPayload() {
+    return {
+      values: collectValues(),
+      patches: pages.patches(),
+      edits: pages.edits(),
+      reset: resetFiles(),
+    };
+  }
+
+  /** 调后端算出「会写什么」，不落盘。 */
+  async function previewChanges() {
+    if (!state.gameDir || !state.report?.has_baseline) {
+      state.diff = null;
+      renderDiff(null);
+      return null;
+    }
+    let payload;
+    try {
+      payload = collectPayload();
+    } catch (err) {
+      console.error(err);
+      toast("准备预览数据出错：" + err, "bad");
+      return null;
+    }
+    try {
+      const report = await invoke("preview_changes", {
+        gameDir: state.gameDir,
+        values: payload.values,
+        patches: payload.patches,
+        resetFiles: payload.reset,
+        edits: payload.edits,
+      });
+      state.diff = report;
+      renderDiff(report);
+      return { report, payload };
+    } catch (err) {
+      console.error(err);
+      state.diff = null;
+      renderDiff(null);
+      toast("预览失败：" + err, "bad");
+      return null;
+    }
+  }
+
+  function renderDiff(report) {
+    const container = $("diffContainer");
+    const summary = $("diffSummary");
+    if (!container) return;
+    if (summary) {
+      summary.textContent = report ? report.message : "点「刷新预览」查看具体会写哪些内容";
+      summary.className = "card-desc" + (report && report.no_change ? "" : "");
+    }
+    if (!report) {
+      container.innerHTML = '<div class="empty">先校验数据文件，再点「刷新预览」</div>';
+      return;
+    }
+    if (!report.files.length || report.total === 0) {
+      container.innerHTML = '<div class="empty">当前没有待应用的改动</div>';
+      return;
+    }
+    container.innerHTML = "";
+    for (const f of report.files) {
+      container.appendChild(buildDiffFile(f));
+    }
+  }
+
+  function buildDiffFile(f) {
+    const card = document.createElement("div");
+    card.className = "diff-file";
+
+    const head = document.createElement("div");
+    head.className = "diff-file-head";
+    const name = document.createElement("span");
+    name.className = "diff-file-name mono";
+    name.textContent = f.file;
+    const meta = document.createElement("span");
+    meta.className = "diff-file-meta";
+    const tags = [];
+    tags.push(`<span class="diff-count">${f.changes.length} 处</span>`);
+    if (f.modified) tags.push('<span class="diff-tag warn">已有改动生效中</span>');
+    if (!f.will_write) tags.push('<span class="diff-tag ok-text">无需写入</span>');
+    if (f.preset_overridden) {
+      tags.push(`<span class="diff-tag warn">${f.preset_overridden} 处被预设覆盖</span>`);
+    }
+    meta.innerHTML = tags.join(" ");
+    head.append(name, meta);
+    card.appendChild(head);
+
+    for (const c of f.changes) {
+      card.appendChild(buildDiffRow(c));
+    }
+    return card;
+  }
+
+  function buildDiffRow(c) {
+    const row = document.createElement("div");
+    row.className = "diff-row";
+    const label = document.createElement("div");
+    label.className = "diff-label";
+    label.textContent = c.label;
+    const path = document.createElement("div");
+    path.className = "diff-path mono";
+    path.textContent = c.path;
+    const body = document.createElement("div");
+    body.className = "diff-body";
+    const before = document.createElement("span");
+    before.className = "diff-del mono";
+    before.textContent = "- " + fmtDiffValue(c.before);
+    const after = document.createElement("span");
+    after.className = "diff-add mono";
+    after.textContent = "+ " + fmtDiffValue(c.after);
+    body.append(before, after);
+    const src = document.createElement("span");
+    src.className = "diff-source";
+    src.textContent = sourceLabel(c.source);
+    label.append(src);
+    row.append(label, path, body);
+    return row;
+  }
+
+  function fmtDiffValue(v) {
+    if (v === null || v === undefined) return "（无）";
+    if (typeof v === "string") return v.length > 60 ? v.slice(0, 57) + "…" : v;
+    return JSON.stringify(v);
+  }
+
+  function sourceLabel(source) {
+    if (!source) return "";
+    if (source === "param") return "基础数值";
+    if (source.startsWith("preset:")) return "Mod 预设";
+    if (source.startsWith("edit:")) return "手动编辑 · " + source.slice(5);
+    return source;
+  }
+
   // ── 待应用统计 ────────────────────────────────────────
   function updateDirty() {
     const report = state.report;
@@ -444,6 +618,14 @@
         console.error(err);
       }
       await verify();
+      await previewChanges();
+
+      // 需求 6：和游戏数据完全一致时后端会跳过备份与写盘，这里如实说明。
+      if (result.no_change) {
+        showResult("无需保存", [result.message], "warn");
+        setStatus(result.message, "");
+        return;
+      }
 
       const lines = [`已写入 ${result.written} 处改动，重开游戏后生效。`];
       if (result.backup_id) lines.push(`改动前已自动备份：${result.backup_id}`);
@@ -467,9 +649,31 @@
     try {
       const msg = await invoke("launch_game", { gameDir: state.gameDir });
       setStatus(msg, "ok");
+      toast(msg, "ok");
     } catch (err) {
       console.error(err);
       showResult("启动游戏失败", [String(err)], "bad");
+    }
+  }
+
+  /** 需求 7：单独一个启动按钮（不改数据，只启动）。 */
+  async function doLaunchOnly() {
+    if (!state.gameDir) {
+      toast("请先选择游戏目录", "bad");
+      return;
+    }
+    await launchGame();
+  }
+
+  /** 需求 7：打开游戏存档目录。 */
+  async function doOpenSaveDir() {
+    try {
+      const msg = await invoke("open_save_dir");
+      setStatus(msg, "ok");
+      toast(msg, "ok");
+    } catch (err) {
+      console.error(err);
+      toast(String(err), "bad");
     }
   }
 
@@ -552,6 +756,10 @@
     updateDirty: () => {
       updateDirty();
       updateApplyButton();
+      // 设置页正开着时，改动预览跟着实时刷新（需求 5）。
+      if (document.querySelector('.nav-item[data-view="settings"]')?.classList.contains("active")) {
+        previewChanges();
+      }
     },
   };
 
@@ -559,15 +767,61 @@
   $("btnVerify").addEventListener("click", verify);
   $("btnApply").addEventListener("click", () => doApply(false));
   $("btnApplyLaunch").addEventListener("click", () => doApply(true));
+  $("btnLaunch").addEventListener("click", doLaunchOnly);
+  $("btnSaveDir").addEventListener("click", doOpenSaveDir);
+  $("btnDiffRefresh").addEventListener("click", previewChanges);
   $("btnRestoreAll").addEventListener("click", doRestoreAll);
   $("btnInitBaseline").addEventListener("click", doInitBaseline);
   $("btnCreateBackup").addEventListener("click", doCreateBackup);
   $("btnReveal").addEventListener("click", doReveal);
-  $("gamePath").addEventListener("change", verify);
+  $("gamePath").addEventListener("change", () => {
+    // 手动改路径也算一次选择，同样记住。
+    saveConfig($("gamePath").value.trim());
+    verify();
+  });
   $("resultOk").addEventListener("click", () => $("resultMask").classList.remove("show"));
   $("resultMask").addEventListener("click", (e) => {
     if (e.target === $("resultMask")) $("resultMask").classList.remove("show");
   });
+
+  // 启动流程（需求 1 + 需求 2）：先读取配置，再由后端按优先级探测目录；
+  // 配置用于持久化和后备，不会遮蔽编辑器所在目录。
+  async function boot() {
+    try {
+      state.config = await invoke("load_config");
+    } catch (err) {
+      console.error("读取配置失败", err);
+    }
+    renderConfigInfo();
+
+    // 配置里有可用目录就直接用，省掉一次全盘扫描。
+    const saved = state.config?.game_dir;
+    if (saved) {
+      $("gamePath").value = saved;
+      await verify();
+      // 校验失败（比如游戏挪了位置）再走探测流程。
+      if (state.report) {
+        refreshSaveDir();
+        previewChanges();
+        return;
+      }
+    }
+    await detect();
+    refreshSaveDir();
+    previewChanges();
+  }
+
+  async function refreshSaveDir() {
+    try {
+      state.saveDir = await invoke("save_dir_path");
+      const btn = $("btnSaveDir");
+      if (btn && !state.saveDir) btn.title = "没有找到存档目录（可能还没进过游戏）";
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  boot();
 
   // 兜底：任何未捕获的异常/拒绝都要让用户看见，不能再出现「点了没反应」。
   window.addEventListener("error", (e) => {

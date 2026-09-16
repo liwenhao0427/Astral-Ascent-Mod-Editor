@@ -49,41 +49,41 @@
 
   // ── 社区 Mod 预设（【星界战士】MOD 里整理好的整份 Mod，按语义落点收录） ──
   // tab 决定它出现在哪个页面的「社区 Mod 预设」卡片里；conflicts 说明与手动修改项的重叠。
-  // 应用顺序是「预设补丁先写、手动编辑后写」，所以同一格冲突时以手动值为准。
+  // 应用顺序是「手动编辑先写、预设补丁后写」，所以同一格冲突时以预设值为准。
   const COMMUNITY_PRESETS = [
     { id: "arsenal_unlock1", tab: "weapons", name: "武器解锁条件全为 1",
       desc: "把全部 66 项武器被动的解锁门槛压到 1（48 处实际改动）。",
-      conflicts: "与本页手动勾选的单项作用相同；同时启用时手动项优先。只想解锁部分武器，请用单项开关。" },
+       conflicts: "与本页手动勾选的单项作用相同；同时启用时以预设值为准。只想解锁部分武器，请用单项开关。" },
     { id: "spellbook_cheap_flame_rain", tab: "spells", name: "一费火焰雨",
       desc: "火焰雨（spell_57）的法力消耗改为 1。",
-      conflicts: "与本页对火焰雨（57）的手动法力值重叠；同时启用时以手动值为准。" },
+       conflicts: "与本页对火焰雨（57）的手动法力值重叠；同时启用时以预设值为准。" },
     { id: "roombalancing_less_resources", tab: "rooms", name: "资源精简（无羽毛 / 无望远镜 / 无限亚力）",
       desc: "共 14 处房间权重与冷却调整：关掉羽毛房与望远镜房、放开亚力王国、取消部分冷却。",
-      conflicts: "与本页对同一房间权重的手动改动重叠；同时启用时以手动值为准。" },
+       conflicts: "与本页对同一房间权重的手动改动重叠；同时启用时以预设值为准。" },
     { id: "modificatorsbook_curse_venom", tab: "enchants", name: "诅咒附魔变成附加毒液",
       desc: "把两条诅咒附魔改成「附加毒液」，并调换触发时机（行 231 = 1 层、行 232 = 10 层）。",
-      conflicts: "与本页第 231 / 232 行的手动编辑重叠；同时启用时以手动编辑为准。" },
+       conflicts: "与本页第 231 / 232 行的手动编辑重叠；同时启用时以预设值为准。" },
     { id: "voidcatalyst_echo16", tab: "catalysts", name: "出门 16 回声",
       desc: "灵体伙伴最高档的出门数量改为 15。",
-      conflicts: "与本页「灵体伙伴」出门数量输入框冲突；同时启用时以输入框为准。" },
+       conflicts: "与本页「灵体伙伴」出门数量输入框冲突；同时启用时以预设值为准。" },
     { id: "voidcatalyst_echo_all", tab: "catalysts", name: "出门全回声（烧电脑）",
       desc: "灵体伙伴最高档的出门数量改为 31。",
-      conflicts: "与本页「灵体伙伴」出门数量输入框、以及「出门 16 回声」预设冲突；同时启用时以输入框为准。" },
+       conflicts: "与本页「灵体伙伴」出门数量输入框、以及「出门 16 回声」预设冲突；多个预设冲突时以后应用的预设为准。" },
     { id: "voidcatalyst_cheap", tab: "catalysts", name: "低价紫月（新档快速成型）",
       desc: "把全部催化的各档解锁等级压到 1（109 处）。",
       conflicts: "与本页勾选催化（同样把等级压到 1）作用重叠，重复启用无额外效果。" },
     { id: "botanist_halo8", tab: "botanist", name: "八光环（遗物槽 +1）",
       desc: "植物商人「更多力量！」每级遗物槽位由 1 改 2。",
-      conflicts: "与本页遗物槽位滑条、以及「八光环 + 刷新」预设冲突；同时启用时以滑条为准。" },
+       conflicts: "与本页遗物槽位滑条、以及「八光环 + 刷新」预设冲突；同时启用时以预设值为准。" },
     { id: "botanist_halo8_refresh", tab: "botanist", name: "八光环 + 赐福 / 诅咒无限刷新",
       desc: "遗物槽位 2 + 赐福重掷 1000 + 诅咒望远镜重掷 100。",
-      conflicts: "与遗物槽位滑条、赐福 / 诅咒重掷输入框、以及「八光环」「赐福无限刷新」「诅咒房无限刷新」预设都重叠。" },
+       conflicts: "与遗物槽位滑条、赐福 / 诅咒重掷输入框、以及其它刷新预设都重叠；多个预设冲突时以后应用的预设为准。" },
     { id: "botanist_curse_refresh", tab: "botanist", name: "诅咒房无限刷新",
       desc: "诅咒望远镜每级重掷次数 1 → 1000。",
-      conflicts: "与本页「诅咒望远镜重掷次数」输入框冲突；同时启用时以输入框为准。" },
+       conflicts: "与本页「诅咒望远镜重掷次数」输入框冲突；同时启用时以预设值为准。" },
     { id: "botanist_blessing_refresh", tab: "botanist", name: "赐福无限刷新",
       desc: "赐福菜单每级重掷次数 1 → 1000。",
-      conflicts: "与本页「赐福重掷次数」输入框冲突；同时启用时以输入框为准。" },
+       conflicts: "与本页「赐福重掷次数」输入框冲突；同时启用时以预设值为准。" },
     { id: "localisation_spell_rank", tab: "toggles", name: "法术排名显示",
       desc: "给全部法术名追加品阶标注（T1 / T2 / T3 / NO）。", conflicts: "对应本页「法术排名显示」开关。" },
     { id: "fightroom_happy_key", tab: "toggles", name: "快乐钥匙日食房",
@@ -124,15 +124,18 @@
   const encSummary = (e) =>
     `${TRIGGER[e.trigger] || e.trigger || "—"} · ${COND[e.cond] || e.cond || "—"} · 值 ${e.value} · 行 #${e.row}`;
 
-  async function preloadPresets() {
+  let presetLoadPromise = null;
+  function preloadPresets() {
+    if (presetLoadPromise) return presetLoadPromise;
     const names = [...new Set(BASE_PRESET_IDS.concat(COMMUNITY_PRESETS.map((p) => p.id)))];
-    await Promise.all(names.map(async (n) => {
+    presetLoadPromise = Promise.all(names.map(async (n) => {
       try {
         presets[n] = await (await fetch(`presets/${n}.json`)).json();
       } catch (err) {
         console.error("预设加载失败", n, err);
       }
     }));
+    return presetLoadPromise;
   }
 
   // ── 社区 Mod 预设卡片（注入到对应页面顶部） ───────────────
@@ -151,7 +154,7 @@
       card.innerHTML =
         `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD）</h2></div>` +
         `<p class="hint">收录社区整理好的整份 Mod，按语义落点写入对应数据文件。勾选即启用；` +
-        `若与下面的手动修改项重叠，应用时以<b>手动值</b>为准（预设先写、手动后写），并在每条下标注冲突。</p>`;
+         `若与下面的手动修改项重叠，应用时以<b>Mod 预设</b>为准（手动编辑先写、预设后写），并在每条下标注冲突。</p>`;
       const list = el("div", "community-list");
       for (const p of byTab[tab]) {
         const row = el("div", "community-row" + (page.community.has(p.id) ? " on" : ""));
@@ -301,20 +304,34 @@
   }
 
   // ── 3. 法术调整 ───────────────────────────────────────
+  // 需求 4：支持勾选后批量修改法力消耗（全选 / 反选 / 清空 + 批量设值）。
+  const spellSel = new Set(); // 已勾选的法术 id（仅界面选择，不影响 page.spells）
+
   function buildSpells() {
     const grid = $("spellGrid");
     grid.innerHTML = "";
     if (!catalog) return;
+    // 重建后丢弃已不存在于列表里的选择。
+    const ids = new Set(catalog.spells.map((s) => s.id));
+    for (const id of [...spellSel]) if (!ids.has(id)) spellSel.delete(id);
     for (const s of catalog.spells) {
       const changed = page.spells.has(s.id);
       const item = el("div", "fi" + (changed ? " on" : ""));
       item.dataset.id = s.id;
       item.innerHTML =
+        `<input type="checkbox" class="pick">` +
         `<div class="fi-main"><div class="fi-name"></div><div class="fi-sub"></div></div>` +
         `<div class="mana-box"><span class="mana-label">法力</span>` +
         `<input class="mana-input" type="number" data-orig="${s.mana ?? ""}"></div>`;
       item.querySelector(".fi-name").textContent = s.name;
       item.querySelector(".fi-sub").textContent = s.desc || "";
+      const pick = item.querySelector(".pick");
+      pick.checked = spellSel.has(s.id);
+      pick.addEventListener("change", () => {
+        if (pick.checked) spellSel.add(s.id);
+        else spellSel.delete(s.id);
+        updateSpellSel();
+      });
       const inp = item.querySelector(".mana-input");
       inp.value = changed ? page.spells.get(s.id) : s.mana;
       inp.classList.toggle("changed", changed);
@@ -335,6 +352,78 @@
       grid.appendChild(item);
     }
     $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
+    updateSpellSel();
+  }
+
+  /** 当前可见（未被搜索/过滤藏起来）的法术 id。批量操作只作用于可见项。 */
+  function visibleSpellIds() {
+    return [...document.querySelectorAll("#spellGrid .fi")]
+      .filter((it) => it.style.display !== "none")
+      .map((it) => Number(it.dataset.id));
+  }
+
+  function updateSpellSel() {
+    const n = spellSel.size;
+    $("spellSelCount").textContent = `已选 ${n} 项`;
+    const all = $("spellCheckAll");
+    const vis = visibleSpellIds();
+    all.checked = vis.length > 0 && vis.every((id) => spellSel.has(id));
+    all.indeterminate = !all.checked && vis.some((id) => spellSel.has(id));
+  }
+
+  function setSpellSelection(ids, on) {
+    for (const id of ids) {
+      if (on) spellSel.add(id);
+      else spellSel.delete(id);
+    }
+    syncSpellCheckboxes();
+    updateSpellSel();
+  }
+
+  /** 把界面上的勾选框同步成 spellSel 的真实状态。 */
+  function syncSpellCheckboxes() {
+    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
+      const cb = it.querySelector(".pick");
+      if (cb) cb.checked = spellSel.has(Number(it.dataset.id));
+    });
+  }
+
+  /** 把选中项的法力统一设为 value / null（null = 恢复原版）。 */
+  function applySpellBulk(value) {
+    if (!catalog) return;
+    if (!spellSel.size) {
+      E.toast("请先勾选要修改的法术", "bad");
+      return;
+    }
+    let n = 0;
+    for (const id of spellSel) {
+      const s = catalog.spells.find((x) => x.id === id);
+      if (!s) continue;
+      if (value === null) {
+        page.spells.delete(id);
+      } else if (!E.same(value, s.mana)) {
+        page.spells.set(id, value);
+      } else {
+        page.spells.delete(id);
+      }
+      n++;
+    }
+    // 只刷新受影响的那几项，避免整表重建丢焦点。
+    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
+      const id = Number(it.dataset.id);
+      const s = catalog.spells.find((x) => x.id === id);
+      if (!s) return;
+      const changed = page.spells.has(id);
+      it.classList.toggle("on", changed);
+      const inp = it.querySelector(".mana-input");
+      inp.value = changed ? page.spells.get(id) : s.mana;
+      inp.classList.toggle("changed", changed);
+    });
+    $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
+    E.updateDirty();
+    E.toast(value === null
+      ? `已把 ${n} 项法术的法力恢复原版（应用后生效）`
+      : `已把 ${n} 项法术的法力设为 ${value}（应用后生效）`, "ok");
   }
 
   function spellFilter() {
@@ -345,11 +434,34 @@
       const okM = !only || it.classList.contains("on");
       it.style.display = okQ && okM ? "" : "none";
     });
+    updateSpellSel();
   }
 
   function initSpells() {
     $("spellSearch").addEventListener("input", spellFilter);
     $("spellOnlyMod").addEventListener("change", spellFilter);
+    $("spellCheckAll").addEventListener("change", (e) => {
+      setSpellSelection(visibleSpellIds(), e.target.checked);
+    });
+    $("spellInvert").addEventListener("click", () => {
+      const vis = visibleSpellIds();
+      for (const id of vis) {
+        if (spellSel.has(id)) spellSel.delete(id);
+        else spellSel.add(id);
+      }
+      syncSpellCheckboxes();
+      updateSpellSel();
+    });
+    $("spellCheckNone").addEventListener("click", () => setSpellSelection(visibleSpellIds(), false));
+    $("spellBulkApply").addEventListener("click", () => {
+      const v = E.num($("spellBulkValue").value);
+      if (v === null) {
+        E.toast("请输入要批量设置的法力值", "bad");
+        return;
+      }
+      applySpellBulk(v);
+    });
+    $("spellBulkReset").addEventListener("click", () => applySpellBulk(null));
     $("spellResetAll").addEventListener("click", () => {
       page.spells.clear();
       buildSpells();
@@ -432,14 +544,20 @@
   }
 
   // ── 5. 附魔编辑 ───────────────────────────────────────
+  // 需求 4：支持勾选多条后批量编辑（全选 / 反选 / 清空）。
+  const encSel = new Set(); // 已勾选的附魔行号（仅界面选择）
+
   function buildEnchants() {
     const grid = $("encGrid");
     grid.innerHTML = "";
     if (!catalog) return;
+    const rows = new Set(catalog.enchants.map((e) => e.row));
+    for (const row of [...encSel]) if (!rows.has(row)) encSel.delete(row);
     for (const e0 of catalog.enchants) {
       grid.appendChild(buildEncCard(e0));
     }
     updateEncCount();
+    updateEncSel();
   }
 
   function buildEncCard(orig) {
@@ -448,12 +566,50 @@
     const card = el("div", "enc-card" + (edit ? " on" : ""));
     card.dataset.enc = orig.row;
     card.innerHTML =
-      `<div class="enc-head"><div class="enc-name"></div>` +
+      `<div class="enc-head">` +
+      `<label class="enc-pick"><input type="checkbox" class="pick"></label>` +
+      `<div class="enc-name"></div>` +
       `<button class="btn sm enc-edit-btn">编辑</button></div>` +
       `<div class="enc-summary">${encSummary(cur)}</div>`;
     card.querySelector(".enc-name").textContent = encTitle(cur);
+    const pick = card.querySelector(".pick");
+    pick.checked = encSel.has(orig.row);
+    pick.addEventListener("change", () => {
+      if (pick.checked) encSel.add(orig.row);
+      else encSel.delete(orig.row);
+      updateEncSel();
+    });
     card.querySelector(".enc-edit-btn").addEventListener("click", () => openEncModal(orig.row));
     return card;
+  }
+
+  /** 当前可见（未被筛选藏起来）的附魔行号。 */
+  function visibleEncRows() {
+    return [...document.querySelectorAll("#encGrid .enc-card")]
+      .filter((c) => c.style.display !== "none")
+      .map((c) => Number(c.dataset.enc));
+  }
+
+  function updateEncSel() {
+    const el2 = $("encSelCount");
+    if (!el2) return;
+    el2.textContent = `已选 ${encSel.size} 项`;
+    const all = $("encCheckAll");
+    const vis = visibleEncRows();
+    all.checked = vis.length > 0 && vis.every((r) => encSel.has(r));
+    all.indeterminate = !all.checked && vis.some((r) => encSel.has(r));
+  }
+
+  function setEncSelection(rows, on) {
+    for (const r of rows) {
+      if (on) encSel.add(r);
+      else encSel.delete(r);
+    }
+    document.querySelectorAll("#encGrid .enc-card").forEach((c) => {
+      const cb = c.querySelector(".pick");
+      if (cb) cb.checked = encSel.has(Number(c.dataset.enc));
+    });
+    updateEncSel();
   }
 
   function rerenderEnc(row) {
@@ -504,6 +660,7 @@
       const okM = !only || page.enchants.has(row);
       card.style.display = okQ && okT && okE && okF && okM ? "" : "none";
     });
+    updateEncSel();
   }
 
   function initEnchants() {
@@ -519,6 +676,99 @@
     });
     $("mSave").addEventListener("click", saveEncModal);
     $("mReset").addEventListener("click", resetEncModal);
+
+    // ── 批量选中（需求 4）──
+    $("encCheckAll").addEventListener("change", (e) => setEncSelection(visibleEncRows(), e.target.checked));
+    $("encInvert").addEventListener("click", () => {
+      for (const r of visibleEncRows()) {
+        if (encSel.has(r)) encSel.delete(r);
+        else encSel.add(r);
+      }
+      document.querySelectorAll("#encGrid .enc-card").forEach((c) => {
+        const cb = c.querySelector(".pick");
+        if (cb) cb.checked = encSel.has(Number(c.dataset.enc));
+      });
+      updateEncSel();
+    });
+    $("encCheckNone").addEventListener("click", () => setEncSelection(visibleEncRows(), false));
+    $("encBulkEdit").addEventListener("click", openEncBulkModal);
+
+    // ── 批量编辑弹窗 ──
+    $("bCond").innerHTML = Object.keys(COND).map((k) => `<option value="${k}">${COND[k]}</option>`).join("");
+    $("bEffect").innerHTML = Object.keys(EFFECT).map((k) => `<option value="${k}">${EFFECT[k]}</option>`).join("");
+    // 勾选「修改」才启用对应的输入控件，避免误写。
+    [["bTriggerOn", "bTrigger"], ["bCondOn", "bCond"], ["bEffectOn", "bEffect"], ["bValueOn", "bValue"]]
+      .forEach(([cbId, inputId]) => {
+        $(cbId).addEventListener("change", () => {
+          $(inputId).disabled = !$(cbId).checked;
+        });
+      });
+    $("bCancel").addEventListener("click", closeEncBulkModal);
+    $("encBulkMask").addEventListener("click", (e) => {
+      if (e.target === $("encBulkMask")) closeEncBulkModal();
+    });
+    $("bSave").addEventListener("click", saveEncBulkModal);
+  }
+
+  // ── 附魔批量编辑 ──────────────────────────────────────
+  function openEncBulkModal() {
+    if (!encSel.size) {
+      E.toast("请先勾选要修改的附魔", "bad");
+      return;
+    }
+    $("encBulkTitle").textContent = `批量编辑附魔`;
+    $("encBulkSub").textContent =
+      `将对选中的 ${encSel.size} 条附魔生效；只写入勾选了「修改」的字段，其余字段保持原样。`;
+    // 每次打开都重置为「全部不改」，避免上次的选择误伤。
+    ["bTriggerOn", "bCondOn", "bEffectOn", "bValueOn"].forEach((id) => { $(id).checked = false; });
+    ["bTrigger", "bCond", "bEffect", "bValue"].forEach((id) => { $(id).disabled = true; });
+    $("bValue").value = "";
+    $("encBulkMask").classList.add("show");
+  }
+
+  function closeEncBulkModal() {
+    $("encBulkMask").classList.remove("show");
+  }
+
+  function saveEncBulkModal() {
+    const touched = {
+      trigger: $("bTriggerOn").checked,
+      cond: $("bCondOn").checked,
+      effect: $("bEffectOn").checked,
+      value: $("bValueOn").checked,
+    };
+    if (!touched.trigger && !touched.cond && !touched.effect && !touched.value) {
+      E.toast("请至少勾选一个要批量修改的字段", "bad");
+      return;
+    }
+    if (touched.value && E.num($("bValue").value) === null && String($("bValue").value).trim() === "") {
+      E.toast("请输入要批量设置的效果值", "bad");
+      return;
+    }
+
+    const rows = [...encSel];
+    for (const row of rows) {
+      const orig = catalog.enchants.find((e) => e.row === row);
+      if (!orig) continue;
+      // 以该行「当前生效值」为基底（原版 + 已有编辑），只覆盖勾选的字段。
+      const existing = page.enchants.get(row);
+      const base = existing ? Object.assign({}, orig, existing) : orig;
+      const next = {
+        trigger: touched.trigger ? $("bTrigger").value : base.trigger,
+        cond: touched.cond ? $("bCond").value : base.cond,
+        effect: touched.effect ? $("bEffect").value : base.effect,
+        value: touched.value ? parseValueInput($("bValue").value, base.value) : base.value,
+      };
+      const changed = next.trigger !== orig.trigger || next.cond !== orig.cond ||
+        next.effect !== orig.effect || JSON.stringify(next.value) !== JSON.stringify(orig.value);
+      if (changed) page.enchants.set(row, next);
+      else page.enchants.delete(row);
+    }
+    for (const row of rows) rerenderEnc(row);
+    updateEncCount();
+    E.updateDirty();
+    E.toast(`已批量修改 ${rows.length} 条附魔（应用后生效）`, "ok");
+    closeEncBulkModal();
   }
 
   let editingRow = null;
@@ -818,9 +1068,9 @@
   }
 
   // ── 目录入口 ──────────────────────────────────────────
-  E.pages.setCatalog = (data) => {
+  E.pages.setCatalog = async (data) => {
     catalog = data;
-    preloadPresets();
+    await preloadPresets();
     buildWeapons();
     buildSpells();
     buildRooms();
