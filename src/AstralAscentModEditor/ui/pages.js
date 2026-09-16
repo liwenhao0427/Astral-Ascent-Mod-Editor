@@ -159,8 +159,9 @@
       const old = view.querySelector(".community-card");
       if (old) old.remove();
       const card = el("div", "card community-card");
-      card.innerHTML =
-        `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD） <span class="module-file mono">${TAB_FILES[tab] || ""}</span></h2></div>` +
+       card.innerHTML =
+         `<div class="card-head"><h2>社区 Mod 预设（【星界战士】MOD） <span class="module-file mono">${TAB_FILES[tab] || ""}</span></h2>` +
+         `<button class="btn sm ghost module-diff-button community-diff-button" data-file="${TAB_FILES[tab] || ""}">查看差异</button></div>` +
         `<p class="hint">收录社区整理好的整份 Mod，按语义落点写入对应数据文件。勾选即启用；` +
          `若与下面的手动修改项重叠，应用时以<b>Mod 预设</b>为准（手动编辑先写、预设后写），并在每条下标注冲突。</p>`;
       const list = el("div", "community-list");
@@ -187,6 +188,9 @@
         list.append(row);
       }
       card.append(list);
+      card.querySelector(".community-diff-button")?.addEventListener("click", () => {
+        if (TAB_FILES[tab]) E.showFileDiff(TAB_FILES[tab]);
+      });
       view.prepend(card);
     }
     // 快速开关页本身已是一等的社区 Mod 开关，加一句说明即可。

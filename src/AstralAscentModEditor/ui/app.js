@@ -858,6 +858,7 @@
     num,
     same,
     pages,
+    showFileDiff,
     updateDirty: () => {
       updateDirty();
       updateApplyButton();
@@ -905,6 +906,9 @@
   $("fileDiffCollapse").addEventListener("click", () => {
     if (activeFileDiff) { activeFileDiff.expanded = { above: false, below: false, all: false }; renderActiveFileDiff(); }
   });
+  document.querySelectorAll(".module-diff-button").forEach((button) => {
+    button.addEventListener("click", () => showFileDiff(button.dataset.file));
+  });
 
   // 启动流程（需求 1 + 需求 2）：先读取配置，再由后端按优先级探测目录；
   // 配置用于持久化和后备，不会遮蔽编辑器所在目录。
@@ -937,7 +941,12 @@
     }
   }
 
-  boot();
+  boot().catch((err) => {
+    console.error("启动失败", err);
+    setLoading("启动失败，请选择游戏目录后重试", 100);
+    setStatus(String(err), "bad");
+    finishLoading();
+  });
 
   // 兜底：任何未捕获的异常/拒绝都要让用户看见，不能再出现「点了没反应」。
   window.addEventListener("error", (e) => {
