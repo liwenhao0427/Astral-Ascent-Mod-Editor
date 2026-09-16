@@ -103,8 +103,6 @@
       item.classList.add("active");
       $("view-" + item.dataset.view).classList.add("active");
       if (item.dataset.view === "backup") loadBackups();
-      // 需求 5：进设置页自动刷新一次改动预览。
-      if (item.dataset.view === "settings") previewChanges();
     });
   });
 
@@ -343,7 +341,7 @@
     return values;
   }
 
-  // ── 改动预览（需求 5：git diff 风格） ───────────────────
+  // ── 单文件改动查看（设置页：数据文件状态） ────────────────
   /** 收集当前界面的完整改动载荷，供预览与应用两处共用。 */
   function collectPayload() {
     return {
@@ -358,7 +356,6 @@
   async function previewChanges() {
     if (!state.gameDir || !state.report?.has_baseline) {
       state.diff = null;
-      renderDiff(null);
       return null;
     }
     let payload;
@@ -378,36 +375,12 @@
         edits: payload.edits,
       });
       state.diff = report;
-      renderDiff(report);
       return { report, payload };
     } catch (err) {
       console.error(err);
       state.diff = null;
-      renderDiff(null);
       toast("预览失败：" + err, "bad");
       return null;
-    }
-  }
-
-  function renderDiff(report) {
-    const container = $("diffContainer");
-    const summary = $("diffSummary");
-    if (!container) return;
-    if (summary) {
-      summary.textContent = report ? report.message : "点「刷新预览」查看具体会写哪些内容";
-      summary.className = "card-desc" + (report && report.no_change ? "" : "");
-    }
-    if (!report) {
-      container.innerHTML = '<div class="empty">先校验数据文件，再点「刷新预览」</div>';
-      return;
-    }
-    if (!report.files.length || report.total === 0) {
-      container.innerHTML = '<div class="empty">当前没有待应用的改动</div>';
-      return;
-    }
-    container.innerHTML = "";
-    for (const f of report.files) {
-      container.appendChild(buildDiffFile(f));
     }
   }
 
@@ -437,6 +410,36 @@
       card.appendChild(buildDiffRow(c));
     }
     return card;
+  }
+
+  async function showFileDiff(file) {
+    const mask = $("fileDiffMask");
+    const title = $("fileDiffTitle");
+    const summary = $("fileDiffSummary");
+    const container = $("fileDiffContainer");
+    title.textContent = file;
+    summary.textContent = "正在计算当前文件差异…";
+    container.innerHTML = '<div class="empty">正在计算差异…</div>';
+    mask.classList.add("show");
+
+    const result = await previewChanges();
+    if (!result) {
+      summary.textContent = "无法计算差异";
+      container.innerHTML = '<div class="empty">请先校验游戏目录并初始化基准</div>';
+      return;
+    }
+    const diff = result.report.files.find((item) => item.file === file);
+    if (!diff || !diff.changes.length) {
+      summary.textContent = result.report.no_change
+        ? "当前界面状态与磁盘内容一致，无需写入"
+        : "这个文件没有待应用的改动";
+      container.innerHTML = '<div class="empty">没有具体差异</div>';
+      return;
+    }
+    summary.textContent = `${diff.changes.length} 处差异` +
+      (diff.will_write ? "，应用时会写入" : "，无需写入");
+    container.innerHTML = "";
+    container.appendChild(buildDiffFile(diff));
   }
 
   function buildDiffRow(c) {
@@ -523,7 +526,18 @@
         : f.modified
         ? '<span class="warn">已修改</span>'
         : '<span class="ok-text">原版</span>';
-      row.innerHTML = `<span>${f.file}</span><span class="dim">${f.signature || "-"}</span>${stateText}`;
+      const fileName = document.createElement("span");
+      fileName.textContent = f.file;
+      const signature = document.createElement("span");
+      signature.className = "dim mono";
+      signature.textContent = f.signature || "-";
+      const fileState = document.createElement("span");
+      fileState.innerHTML = stateText;
+      const action = document.createElement("button");
+      action.className = "btn sm ghost";
+      action.textContent = "查看差异";
+      action.addEventListener("click", () => showFileDiff(f.file));
+      row.append(fileName, signature, fileState, action);
       table.appendChild(row);
     }
   }
@@ -756,10 +770,6 @@
     updateDirty: () => {
       updateDirty();
       updateApplyButton();
-      // 设置页正开着时，改动预览跟着实时刷新（需求 5）。
-      if (document.querySelector('.nav-item[data-view="settings"]')?.classList.contains("active")) {
-        previewChanges();
-      }
     },
   };
 
@@ -769,7 +779,6 @@
   $("btnApplyLaunch").addEventListener("click", () => doApply(true));
   $("btnLaunch").addEventListener("click", doLaunchOnly);
   $("btnSaveDir").addEventListener("click", doOpenSaveDir);
-  $("btnDiffRefresh").addEventListener("click", previewChanges);
   $("btnRestoreAll").addEventListener("click", doRestoreAll);
   $("btnInitBaseline").addEventListener("click", doInitBaseline);
   $("btnCreateBackup").addEventListener("click", doCreateBackup);
@@ -783,6 +792,10 @@
   $("resultMask").addEventListener("click", (e) => {
     if (e.target === $("resultMask")) $("resultMask").classList.remove("show");
   });
+  $("fileDiffClose").addEventListener("click", () => $("fileDiffMask").classList.remove("show"));
+  $("fileDiffMask").addEventListener("click", (e) => {
+    if (e.target === $("fileDiffMask")) $("fileDiffMask").classList.remove("show");
+  });
 
   // 启动流程（需求 1 + 需求 2）：先读取配置，再由后端按优先级探测目录；
   // 配置用于持久化和后备，不会遮蔽编辑器所在目录。
@@ -794,21 +807,9 @@
     }
     renderConfigInfo();
 
-    // 配置里有可用目录就直接用，省掉一次全盘扫描。
-    const saved = state.config?.game_dir;
-    if (saved) {
-      $("gamePath").value = saved;
-      await verify();
-      // 校验失败（比如游戏挪了位置）再走探测流程。
-      if (state.report) {
-        refreshSaveDir();
-        previewChanges();
-        return;
-      }
-    }
+    // 配置目录由后端作为后备候选使用，不能遮蔽编辑器自身所在目录。
     await detect();
     refreshSaveDir();
-    previewChanges();
   }
 
   async function refreshSaveDir() {

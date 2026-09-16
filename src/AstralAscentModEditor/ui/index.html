@@ -38,7 +38,7 @@
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v0.7.1</div>
+       <div class="nav-note">v0.7.2</div>
     </nav>
 
     <main class="content">
@@ -239,20 +239,6 @@
       <!-- ════════ 设置 ════════ -->
       <section class="view" id="view-settings">
         <div class="card">
-          <div class="card-head">
-            <h2>改动预览（diff）</h2>
-            <div class="card-actions">
-              <button class="btn sm ghost" id="btnDiffRefresh">刷新预览</button>
-            </div>
-          </div>
-          <p class="card-desc" id="diffSummary">点「刷新预览」查看具体会写哪些内容</p>
-          <div class="diff-list" id="diffContainer"><div class="empty">先校验数据文件，再点「刷新预览」</div></div>
-          <p class="hint">
-            红色为游戏数据里的当前值（原版或上次写入的值），绿色为本次「应用修改」会写成的值。
-            同一处既被手动编辑又被 Mod 预设覆盖时，<b>以预设为准</b>，被覆盖的手动项会在文件名后标注。
-          </p>
-        </div>
-        <div class="card">
           <div class="card-head"><h2>基准与版本校验</h2></div>
           <div class="field">
             <label>初始化基准</label>
@@ -286,7 +272,7 @@
             <b>社区 Mod 预设</b>可一键套用对应社区 Mod。<b>基础数值</b>是角色与资源的常规数值。
             所有改动统一由底部「应用修改」写入，取消勾选的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v0.7.1。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v0.7.2。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>
@@ -340,6 +326,19 @@
 </div>
 
 <div id="toast" class="toast"></div>
+
+<!-- 单个数据文件差异弹窗：从「数据文件状态」对应行打开。 -->
+<div class="modal-mask" id="fileDiffMask">
+  <div class="modal diff-modal">
+    <div class="card-head">
+      <h3 id="fileDiffTitle">数据文件差异</h3>
+      <button class="btn sm ghost" id="fileDiffClose">关闭</button>
+    </div>
+    <p class="m-sub" id="fileDiffSummary"></p>
+    <div class="diff-list" id="fileDiffContainer"><div class="empty">正在计算差异…</div></div>
+    <p class="m-note">红色是当前磁盘值，绿色是本次应用会写入的值；同一处发生冲突时以 Mod 预设为准。</p>
+  </div>
+</div>
 
 <!-- 附魔批量编辑弹窗（需求 4）：只写入勾选了「修改」的字段，其余保持原样 -->
 <div class="modal-mask" id="encBulkMask">
