@@ -406,10 +406,26 @@
     head.append(name, meta);
     card.appendChild(head);
 
-    for (const c of f.changes) {
-      card.appendChild(buildDiffRow(c));
-    }
+    if (f.text_diff) card.appendChild(buildTextDiff(f.text_diff));
     return card;
+  }
+
+  function buildTextDiff(text) {
+    const pre = document.createElement("pre");
+    pre.className = "text-diff mono";
+    for (const line of text.split("\n")) {
+      const row = document.createElement("span");
+      row.className = line.startsWith("+") && !line.startsWith("+++")
+        ? "text-diff-add"
+        : line.startsWith("-") && !line.startsWith("---")
+        ? "text-diff-del"
+        : line.startsWith("@@")
+        ? "text-diff-hunk"
+        : "text-diff-context";
+      row.textContent = line || " ";
+      pre.append(row, "\n");
+    }
+    return pre;
   }
 
   async function showFileDiff(file) {
@@ -440,46 +456,6 @@
       (diff.will_write ? "，应用时会写入" : "，无需写入");
     container.innerHTML = "";
     container.appendChild(buildDiffFile(diff));
-  }
-
-  function buildDiffRow(c) {
-    const row = document.createElement("div");
-    row.className = "diff-row";
-    const label = document.createElement("div");
-    label.className = "diff-label";
-    label.textContent = c.label;
-    const path = document.createElement("div");
-    path.className = "diff-path mono";
-    path.textContent = c.path;
-    const body = document.createElement("div");
-    body.className = "diff-body";
-    const before = document.createElement("span");
-    before.className = "diff-del mono";
-    before.textContent = "- " + fmtDiffValue(c.before);
-    const after = document.createElement("span");
-    after.className = "diff-add mono";
-    after.textContent = "+ " + fmtDiffValue(c.after);
-    body.append(before, after);
-    const src = document.createElement("span");
-    src.className = "diff-source";
-    src.textContent = sourceLabel(c.source);
-    label.append(src);
-    row.append(label, path, body);
-    return row;
-  }
-
-  function fmtDiffValue(v) {
-    if (v === null || v === undefined) return "（无）";
-    if (typeof v === "string") return v.length > 60 ? v.slice(0, 57) + "…" : v;
-    return JSON.stringify(v);
-  }
-
-  function sourceLabel(source) {
-    if (!source) return "";
-    if (source === "param") return "基础数值";
-    if (source.startsWith("preset:")) return "Mod 预设";
-    if (source.startsWith("edit:")) return "手动编辑 · " + source.slice(5);
-    return source;
   }
 
   // ── 待应用统计 ────────────────────────────────────────

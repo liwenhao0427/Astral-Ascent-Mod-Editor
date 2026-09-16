@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 use serde_json::Value;
+use similar::TextDiff;
 
 use crate::backup;
 use crate::catalog::{self, Edits};
@@ -43,6 +44,8 @@ pub struct FileDiff {
     pub will_write: bool,
     /// 被预设覆盖而丢弃的手动编辑条数（需求 3：冲突以预设优先）。
     pub preset_overridden: usize,
+    /// 初始化原版 JSON 到当前界面最终 JSON 的统一文本差异。
+    pub text_diff: String,
     pub changes: Vec<DiffEntry>,
 }
 
@@ -74,6 +77,7 @@ pub struct PlannedFile {
     pub file: String,
     pub root: Value,
     pub changes: Vec<DiffEntry>,
+    pub text_diff: String,
     /// 目标内容与磁盘当前内容是否不同。
     pub changed: bool,
     /// 磁盘当前内容是否已偏离「原始版本」（说明有改动生效中）。
@@ -129,7 +133,8 @@ pub fn build_plan(
 
     for file in targets {
         // 从「原始版本」重建：取消勾选任何一项都能干净回到原版。
-        let mut root = backup::load_source(game_dir, &file)?;
+        let source = backup::load_source(game_dir, &file)?;
+        let mut root = source.clone();
         let mut entry = FilePlanner::new();
 
         // 1) 基础参数（角色初始属性 / 资源奖励 / 商店价格）。
@@ -232,24 +237,24 @@ pub fn build_plan(
         // 4) 判断是否需要真的写盘：目标内容 == 磁盘当前内容就跳过（需求 6）。
         let current = game_data::load(game_dir, &file).ok();
         let changed = current.as_ref() != Some(&root);
-        let source = backup::load_source(game_dir, &file).ok();
-        let modified = source.as_ref() != current.as_ref();
+        let modified = current.as_ref() != Some(&source);
 
-        // 预览展示的是「当前磁盘值 -> 本次目标值」，而不是重复展示原版值。
-        // 这样已有改动时能看到真正会覆盖的内容；目标已在磁盘中时不再显示为待写入。
-        if let Some(current_root) = current.as_ref() {
-            entry.changes.retain_mut(|change| {
-                let Some(current_value) = features::get_pointer(current_root, &change.path) else {
-                    return true;
-                };
-                if current_value == &change.after {
-                    return false;
-                }
-                change.before = current_value.clone();
-                true
-            });
-        }
         total_changes += entry.changes.len();
+
+        // 差异窗口展示的是「初始化原版 -> 最终当前版本」，而不是「磁盘现状 -> 目标」。
+        // 使用稳定的 pretty JSON 后再按行比较，效果接近 git diff，也能显示字符串的具体内容。
+        let source_text = serde_json::to_string_pretty(&source)
+            .map_err(|e| format!("序列化 {file} 原版失败：{e}"))?;
+        let target_text = serde_json::to_string_pretty(&root)
+            .map_err(|e| format!("序列化 {file} 最终版本失败：{e}"))?;
+        let text_diff =
+            TextDiff::from_lines(&format!("{source_text}\n"), &format!("{target_text}\n"))
+                .unified_diff()
+                .header(
+                    &format!("a/{file}（初始化原版）"),
+                    &format!("b/{file}（最终当前版本）"),
+                )
+                .to_string();
 
         planned.push(PlannedFile {
             file,
@@ -258,6 +263,7 @@ pub fn build_plan(
             changed,
             modified,
             preset_overridden: entry.preset_overridden,
+            text_diff,
         });
     }
 
@@ -332,6 +338,7 @@ pub fn to_report(plan: &Plan) -> DiffReport {
             modified: planned.modified,
             will_write: planned.changed,
             preset_overridden: planned.preset_overridden,
+            text_diff: planned.text_diff.clone(),
             changes: planned.changes.clone(),
         });
     }
@@ -489,6 +496,18 @@ mod tests {
         assert_eq!(diff.changes[0].before, json!(4));
         assert_eq!(diff.changes[0].after, json!(32));
         assert!(diff.changes[0].source.starts_with("preset:"));
+        assert!(
+            diff.text_diff
+                .lines()
+                .any(|line| line.starts_with('-') && line.contains('4')),
+            "统一 diff 应包含初始化原版行"
+        );
+        assert!(
+            diff.text_diff
+                .lines()
+                .any(|line| line.starts_with('+') && line.contains("32")),
+            "统一 diff 应包含最终版本行"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

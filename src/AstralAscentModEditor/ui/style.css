@@ -344,6 +344,16 @@ html, body {
 .diff-list { display: flex; flex-direction: column; gap: 12px; }
 .diff-modal { width: min(860px, 92vw); max-height: 82vh; overflow: auto; }
 .diff-modal .card-head { margin-bottom: 6px; }
+.text-diff {
+  margin: 0; padding: 8px 10px; max-height: 56vh; overflow: auto;
+  background: #111318; color: var(--text-body); white-space: pre;
+  line-height: 1.45; font-size: 11px;
+}
+.text-diff span { display: block; min-height: 1.45em; }
+.text-diff-add { color: var(--ok); background: rgba(90, 200, 120, .12); }
+.text-diff-del { color: var(--danger); background: rgba(220, 90, 90, .12); }
+.text-diff-hunk { color: #8fb8ff; background: rgba(100, 140, 220, .1); }
+.text-diff-context { color: var(--text-body); }
 .diff-file { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .diff-file-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -354,21 +364,3 @@ html, body {
 .diff-count { color: var(--dim); font-size: 11px; }
 .diff-tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); }
 .diff-tag.warn { color: var(--warn); border-color: rgba(224, 180, 92, .4); }
-.diff-row {
-  display: grid; grid-template-columns: 1fr; gap: 3px;
-  padding: 7px 12px; border-bottom: 1px solid rgba(255, 255, 255, .04);
-}
-.diff-row:last-child { border-bottom: 0; }
-.diff-label { color: var(--text-body); font-size: 12px; display: flex; align-items: center; gap: 8px; }
-.diff-source {
-  color: var(--dim); font-size: 10px; padding: 1px 5px;
-  border: 1px solid var(--border); border-radius: 4px; flex: none;
-}
-.diff-path { color: var(--dim); font-size: 10px; opacity: .75; }
-.diff-body { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
-.diff-del, .diff-add {
-  font-size: 11px; padding: 2px 7px; border-radius: 4px;
-  white-space: pre-wrap; word-break: break-all;
-}
-.diff-del { color: var(--danger); background: rgba(220, 90, 90, .1); }
-.diff-add { color: var(--ok); background: rgba(90, 200, 120, .1); }
