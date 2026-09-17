@@ -133,15 +133,15 @@
       if (hit) {
         if (Number(hit.id) !== current) commit(hit.id);
         else sync();
-        return;
-      }
-      if (/^\d+$/.test(text)) {
+      } else if (/^\d+$/.test(text)) {
         const id = Number(text);
         if (id !== current) commit(id);
         else sync();
-        return;
+      } else {
+        sync();
       }
-      sync();
+      // 失焦就收起面板，否则点到别处时候选列表会一直浮在界面上。
+      hidePanel();
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
