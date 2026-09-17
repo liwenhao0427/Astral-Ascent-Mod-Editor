@@ -18,7 +18,7 @@ const TOKENS: &[(&str, &str)] = &[
     ("kiran", "基兰"),
     ("calie", "凯莉"),
     ("octave", "奥克塔夫"),
-    ("yamat", "山姆"),
+    ("yamat", "亚马特"),
     ("arven", "阿尔文"),
     ("player", "玩家"),
     ("enemy", "敌人"),
@@ -335,4 +335,22 @@ impl<'a> Namer<'a> {
 /// 去掉换行与多余空白，用于卡片标题。
 pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// 角色编号 → 游戏内中文名。
+///
+/// 编号取自游戏数据：`array_playerstartingvalues.json` 的 `Tag` 首段（`3;2` = 角色 3 第 2 槽），
+/// 与 `array_arsenal.json` 的 `Hero ID`、`array_mainmenu_charpos.json` 的行序一致。
+/// 名字统一读本地化键 `heroes_<slug>`，保证与游戏内完全一致。
+const HERO_SLUGS: [&str; 6] = ["ayla", "kiran", "calie", "octave", "yamat", "arven"];
+
+pub fn hero_name(namer: &Namer, no: i64) -> String {
+    if no >= 1 {
+        if let Some(slug) = HERO_SLUGS.get((no - 1) as usize) {
+            if let Some(text) = namer.text(&format!("heroes_{slug}")) {
+                return text;
+            }
+        }
+    }
+    format!("角色{no}")
 }

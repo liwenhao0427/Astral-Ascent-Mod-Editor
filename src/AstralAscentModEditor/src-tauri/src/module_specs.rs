@@ -73,6 +73,8 @@ pub enum Rebuild {
     StartValues,
     /// `array_arsenal.json`：名称由 `英雄*100+武器*10+被动` 组成。
     Arsenal,
+    /// `array_botanist.json`：各档价格是一串 `100*500*1000`，按档拆成独立字段后可分别编辑。
+    PriceList,
 }
 
 /// 可编辑字段。
@@ -130,9 +132,18 @@ pub struct ModuleDef {
 }
 
 impl ModuleDef {
-    /// 是否允许批量倍率（存在可批量的数值字段）。
+    /// 是否允许批量设置。
+    ///
+    /// 复合字符串模块（法术书 / 水豚 / 催化 / 武器被动）的批量能力由提取阶段
+    /// 给出的字段决定，这里按重建类型保守判断；起始属性与价格档位不支持批量。
     pub fn has_batch(&self) -> bool {
-        self.fields.iter().any(|f| f.batch) || self.rebuild != Rebuild::None
+        if self.fields.iter().any(|f| f.batch) {
+            return true;
+        }
+        matches!(
+            self.rebuild,
+            Rebuild::Spellbook | Rebuild::Capybara | Rebuild::Catalyst | Rebuild::Arsenal
+        )
     }
 }
 

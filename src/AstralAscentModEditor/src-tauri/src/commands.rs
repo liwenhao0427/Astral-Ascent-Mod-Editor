@@ -374,6 +374,13 @@ pub fn list_catalog(game_dir: String) -> Result<catalog::Catalog, String> {
     catalog::list_catalog(&dir)
 }
 
+/// 「初始配置」里法术 / 光环搜索下拉的候选表（法术名与「法术调整」页一致）。
+#[tauri::command]
+pub fn list_options(game_dir: String) -> Result<catalog::OptionSets, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    catalog::list_options(&dir)
+}
+
 /// 保存 / 读取页面编辑状态（mods/editor_state.json），用于下次启动还原界面。
 /// 列出全部「数据 Mod」模块（左侧导航用）。
 #[tauri::command]

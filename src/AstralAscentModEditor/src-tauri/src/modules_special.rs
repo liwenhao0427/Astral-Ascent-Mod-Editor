@@ -13,9 +13,9 @@
 use serde_json::Value;
 
 use crate::catalog::{cell_num, cell_str, cell_value};
-use crate::module_names::{one_line, Namer};
+use crate::module_names::{hero_name, one_line, Namer};
 use crate::module_specs::{ModuleDef, Rebuild};
-use crate::modules::{EntryOut, FieldOut};
+use crate::modules::{plain_field, EntryOut, FieldOut};
 
 /// 按模块类型分派提取。
 pub fn extract(
@@ -30,6 +30,7 @@ pub fn extract(
         Rebuild::Catalyst => Ok(extract_catalyst(def, root, namer)),
         Rebuild::StartValues => Ok(extract_start_values(def, root, namer)),
         Rebuild::Arsenal => Ok(extract_arsenal(def, root, namer)),
+        Rebuild::PriceList => Ok(extract_botanist(def, root, namer)),
         Rebuild::None => Err("普通模块不应走特殊提取".to_string()),
     }
 }
@@ -59,6 +60,9 @@ fn slot_field(
         hint: hint.to_string(),
         options: Vec::new(),
         slot: slot.to_string(),
+        group: String::new(),
+        inline: false,
+        option_source: String::new(),
     }
 }
 
@@ -122,7 +126,7 @@ fn extract_spellbook(
 
             let mana = seg(SEG_MANA);
             if let Ok(v) = mana.parse::<f64>() {
-                fields.push(slot_field(
+                let mut f = slot_field(
                     def,
                     "mana",
                     "法力消耗",
@@ -133,7 +137,10 @@ fn extract_spellbook(
                     true,
                     "原版多为 1-3",
                     &format!("seg:{SEG_MANA}"),
-                ));
+                );
+                // 法力是唯一可批量的字段，直接在卡片上给输入框，省去逐条开弹窗。
+                f.inline = true;
+                fields.push(f);
             }
             for (id, label, idx, hint) in [
                 ("param_a", "参数 A", SEG_PARAM_A, "含义随法术而异，改动前请先备份"),
@@ -208,7 +215,8 @@ fn extract_spellbook(
                             format!("/data/{col}/{row}/0"),
                             value,
                             "int",
-                            true,
+                            // 批量只允许调法力消耗（用户要求），伤害只能逐条改。
+                            false,
                             "来自关联命中行，与法术伤害直接相关",
                             "",
                         ));
@@ -432,71 +440,173 @@ fn extract_catalyst(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOu
 
 // ── 起始属性与法术 ────────────────────────────────────────
 
-fn extract_start_values(def: &ModuleDef, root: &Value, _namer: &Namer) -> Vec<EntryOut> {
-    const TYPES: &[(&str, &str)] = &[
-        ("stat", "属性"),
-        ("relic", "起始光环"),
-        ("spell", "起始法术"),
-        ("dSpell", "招牌法术"),
+/// 一个角色段落里的一行：类型 / 段内序号 / 行号 / 值。
+struct StartRow {
+    kind: String,
+    idx: String,
+    row: usize,
+    value: Value,
+}
+
+/// 起始属性按**角色**聚合成一条：4 个起始法术 + 3 个起始光环 + 招牌法术。
+///
+/// 通用段落（`stat` / `lifeMax` / `manaMax`）不在这里出现——它对应
+/// `params.rs` 里的「角色初始属性」，界面上归「初始配置 · 常用数值」卡片。
+fn extract_start_values(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut> {
+    const KINDS: &[(&str, &str, &str)] = &[
+        ("spell", "初始法术", "spell"),
+        ("relic", "初始光环", "relic"),
+        ("dSpell", "招牌法术", ""),
     ];
-    const STATS: &[(&str, &str)] = &[("lifeMax", "生命上限"), ("manaMax", "法力上限")];
 
     let rows = row_count(root);
-    let mut out = Vec::new();
+    let mut by_hero: std::collections::BTreeMap<i64, Vec<StartRow>> = std::collections::BTreeMap::new();
     for row in 1..rows {
         let kind = cell_str(root, row, 0);
         let tag = cell_str(root, row, 1);
         if kind.starts_with("---") || kind.is_empty() || tag.starts_with("---") || tag.is_empty() {
             continue;
         }
-        let Some((_, kind_zh)) = TYPES.iter().find(|(k, _)| *k == kind) else {
+        if !KINDS.iter().any(|(k, _, _)| *k == kind) {
             continue;
-        };
-        let (hero, name) = if kind == "stat" {
-            let stat = STATS
-                .iter()
-                .find(|(k, _)| *k == tag)
-                .map(|(_, zh)| (*zh).to_string())
-                .unwrap_or_else(|| tag.clone());
-            ("通用".to_string(), stat)
-        } else {
-            let hero_no = tag
-                .split(';')
-                .next()
-                .and_then(|s| s.parse::<i64>().ok())
-                .unwrap_or(0);
-            let idx = tag.split(';').nth(1).unwrap_or("").to_string();
-            let label = if idx.is_empty() {
-                format!("角色{hero_no} · {kind_zh}")
-            } else {
-                format!("角色{hero_no} · {kind_zh} {idx}")
-            };
-            (format!("角色{hero_no}"), label)
-        };
+        }
+        let mut parts = tag.split(';');
+        let hero_no = parts
+            .next()
+            .and_then(|s| s.trim().parse::<i64>().ok())
+            .unwrap_or(0);
+        if hero_no <= 0 {
+            continue;
+        }
+        by_hero.entry(hero_no).or_default().push(StartRow {
+            kind: kind.clone(),
+            idx: parts.next().unwrap_or("").trim().to_string(),
+            row,
+            value: cell_value(root, row, 2),
+        });
+    }
 
+    by_hero
+        .into_iter()
+        .map(|(hero_no, items)| {
+            let mut fields = Vec::new();
+            for (kind, group, source) in KINDS {
+                let mut list: Vec<&StartRow> =
+                    items.iter().filter(|item| item.kind == *kind).collect();
+                list.sort_by_key(|item| idx_order(&item.idx));
+                for (n, item) in list.iter().enumerate() {
+                    let label = if *kind == "dSpell" {
+                        (*group).to_string()
+                    } else {
+                        format!("{} {}", group, n + 1)
+                    };
+                    let id = if item.idx.is_empty() {
+                        format!("{kind}_{}", n + 1)
+                    } else {
+                        format!("{kind}_{}", item.idx)
+                    };
+                    let hint = match *kind {
+                        "spell" => "填法术 ID，可换成任意法术",
+                        "relic" => "填光环 ID（0 = 空槽）",
+                        _ => "招牌法术编号，原版等于角色编号",
+                    };
+                    let mut f = slot_field(
+                        def,
+                        &id,
+                        &label,
+                        def.file,
+                        format!("/data/2/{}/0", item.row),
+                        item.value.clone(),
+                        "int",
+                        false,
+                        hint,
+                        "",
+                    );
+                    f.group = (*group).to_string();
+                    f.inline = true;
+                    f.option_source = (*source).to_string();
+                    fields.push(f);
+                }
+            }
+            EntryOut {
+                key: format!("h{hero_no}"),
+                name: hero_name(namer, hero_no),
+                sub: format!("角色 {hero_no}"),
+                // 每个角色一张卡，不再需要「角色」筛选器，标签留空。
+                tags: Vec::new(),
+                fields,
+                raw: None,
+            }
+        })
+        .collect()
+}
+
+/// 段内序号排序：数字优先（1,2,3…），非数字排到最后。
+fn idx_order(idx: &str) -> (i64, String) {
+    match idx.parse::<i64>() {
+        Ok(n) => (n, String::new()),
+        Err(_) => (i64::MAX, idx.to_string()),
+    }
+}
+
+// ── 植物商人（各档价格） ──────────────────────────────────
+
+/// 每行的价格串（第 1 列）形如 `20*40*60*80*100*200*300*400*500*1000`，
+/// 按档拆成独立字段后前端可以逐个编辑，重建时再用 `*` 拼回去。
+fn extract_botanist(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut> {
+    let rows = row_count(root);
+    let mut out = Vec::new();
+    for row in 1..rows {
+        let tag = cell_str(root, row, 4);
+        if tag.is_empty() || tag == "stats tag" {
+            continue;
+        }
+        let raw = cell_str(root, row, 1);
+        let mut fields: Vec<FieldOut> = def
+            .fields
+            .iter()
+            .map(|spec| {
+                plain_field(
+                    def,
+                    spec,
+                    format!("/data/{}/{row}/0", spec.col),
+                    cell_value(root, row, spec.col),
+                )
+            })
+            .collect();
+        for (i, price) in raw.split('*').enumerate() {
+            let text = price.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let Ok(value) = text.parse::<f64>() else {
+                continue;
+            };
+            let mut f = slot_field(
+                def,
+                &format!("price_{i}"),
+                &format!("第 {} 档价格", i + 1),
+                def.file,
+                format!("/data/1/{row}/0"),
+                Value::from(value),
+                "int",
+                false,
+                "买这一档需要的太阳碎片",
+                &format!("price:{i}"),
+            );
+            f.group = "各档价格".to_string();
+            f.inline = true;
+            fields.push(f);
+        }
+        let name = namer
+            .resolve(&def.name, &tag, row, None, Some(root));
         out.push(EntryOut {
             key: format!("r{row}"),
-            name,
-            sub: format!("{kind} / {tag}"),
-            tags: vec![hero],
-            fields: vec![slot_field(
-                def,
-                "value",
-                if kind == "stat" { "数值" } else { "ID" },
-                def.file,
-                format!("/data/2/{row}/0"),
-                cell_value(root, row, 2),
-                if kind == "stat" { "int" } else { "int" },
-                kind == "stat",
-                match kind.as_str() {
-                    "stat" => "开局基础数值",
-                    "relic" => "填光环 ID（0 = 空槽）",
-                    "spell" => "填法术 ID，可换成任意法术",
-                    _ => "招牌法术编号",
-                },
-                "",
-            )],
-            raw: None,
+            name: one_line(&name),
+            sub: tag,
+            tags: Vec::new(),
+            fields,
+            raw: Some(raw),
         });
     }
     out
@@ -523,24 +633,13 @@ fn extract_arsenal(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut
         let fields = def
             .fields
             .iter()
-            .map(|spec| FieldOut {
-                id: spec.id.to_string(),
-                label: spec.label.to_string(),
-                file: def.file.to_string(),
-                pointer: format!("/data/{}/{row}/0", spec.col),
-                kind: match spec.kind {
-                    crate::module_specs::FieldKind::Int => "int",
-                    crate::module_specs::FieldKind::Float => "float",
-                    crate::module_specs::FieldKind::Text => "text",
-                    crate::module_specs::FieldKind::Bool => "bool",
-                }
-                .to_string(),
-                value: cell_value(root, row, spec.col),
-                original: cell_value(root, row, spec.col),
-                batch: spec.batch,
-                hint: spec.hint.to_string(),
-                options: Vec::new(),
-                slot: String::new(),
+            .map(|spec| {
+                plain_field(
+                    def,
+                    spec,
+                    format!("/data/{}/{row}/0", spec.col),
+                    cell_value(root, row, spec.col),
+                )
             })
             .collect();
         out.push(EntryOut {

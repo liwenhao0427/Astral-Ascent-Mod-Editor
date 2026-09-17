@@ -33,6 +33,7 @@ fn main() {
             commands::preview_changes,
             commands::check_patches,
             commands::list_catalog,
+            commands::list_options,
             commands::list_modules,
             commands::list_module,
             commands::save_editor_state,

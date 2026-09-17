@@ -56,7 +56,7 @@
        conflicts: "与本页手动勾选的单项作用相同；同时启用时以预设值为准。只想解锁部分武器，请用单项开关。" },
     { id: "spellbook_cheap_flame_rain", tab: "spells", name: "一费火焰雨",
       desc: "火焰雨（spell_57）的法力消耗改为 1。",
-       conflicts: "与本页对火焰雨（57）的手动法力值重叠；同时启用时以预设值为准。" },
+       conflicts: "与「法术调整」页对火焰雨（57）的手动法力值重叠；同时启用时以预设值为准。" },
     { id: "roombalancing_less_resources", tab: "rooms", name: "资源精简（无羽毛 / 无望远镜 / 无限亚力）",
       desc: "共 14 处房间权重与冷却调整：关掉羽毛房与望远镜房、放开亚力王国、取消部分冷却。",
        conflicts: "与本页对同一房间权重的手动改动重叠；同时启用时以预设值为准。" },
@@ -74,16 +74,16 @@
       conflicts: "与本页勾选催化（同样把等级压到 1）作用重叠，重复启用无额外效果。" },
     { id: "botanist_halo8", tab: "botanist", name: "八光环（遗物槽 +1）",
       desc: "植物商人「更多力量！」每级遗物槽位由 1 改 2。",
-       conflicts: "与本页遗物槽位滑条、以及「八光环 + 刷新」预设冲突；同时启用时以预设值为准。" },
+       conflicts: "与「植物商人」页对应项的「每档效果值」重叠；同时启用时以预设值为准。" },
     { id: "botanist_halo8_refresh", tab: "botanist", name: "八光环 + 赐福 / 诅咒无限刷新",
       desc: "遗物槽位 2 + 赐福重掷 1000 + 诅咒望远镜重掷 100。",
-       conflicts: "与遗物槽位滑条、赐福 / 诅咒重掷输入框、以及其它刷新预设都重叠；多个预设冲突时以后应用的预设为准。" },
+       conflicts: "与「植物商人」页对应项的效果值、以及其它刷新预设都重叠；多个冲突时以后应用的预设为准。" },
     { id: "botanist_curse_refresh", tab: "botanist", name: "诅咒房无限刷新",
       desc: "诅咒望远镜每级重掷次数 1 → 1000。",
-       conflicts: "与本页「诅咒望远镜重掷次数」输入框冲突；同时启用时以预设值为准。" },
+       conflicts: "与「植物商人」页对应项的「每档效果值」重叠；同时启用时以预设值为准。" },
     { id: "botanist_blessing_refresh", tab: "botanist", name: "赐福无限刷新",
       desc: "赐福菜单每级重掷次数 1 → 1000。",
-       conflicts: "与本页「赐福重掷次数」输入框冲突；同时启用时以预设值为准。" },
+       conflicts: "与「植物商人」页对应项的「每档效果值」重叠；同时启用时以预设值为准。" },
     { id: "localisation_spell_rank", tab: "toggles", name: "法术排名显示",
       desc: "给全部法术名追加品阶标注（T1 / T2 / T3 / NO）。", conflicts: "对应本页「法术排名显示」开关。" },
     { id: "fightroom_happy_key", tab: "toggles", name: "快乐钥匙日食房",
@@ -110,12 +110,10 @@
   const page = {
     toggles: { rank: false, happy: false, sword: false, circle: true, venom: null },
     weapons: new Set(),   // "h_w_p"
-    spells: new Map(),    // id -> mana
     rooms: new Map(),     // room id -> weight
     enchants: new Map(),  // row -> {trigger, cond, effect, value}
     cats: new Set(),      // ability
     summon: null,         // 灵体伙伴出门数量
-    botanist: { blessing: null, telescope: null, relic: null },
     community: new Set(), // 已启用的社区 Mod 预设 id
   };
 
@@ -312,174 +310,6 @@
       buildWeapons();
       weaponFilter();
       E.updateDirty();
-    });
-  }
-
-  // ── 3. 法术调整 ───────────────────────────────────────
-  // 需求 4：支持勾选后批量修改法力消耗（全选 / 反选 / 清空 + 批量设值）。
-  const spellSel = new Set(); // 已勾选的法术 id（仅界面选择，不影响 page.spells）
-
-  function buildSpells() {
-    const grid = $("spellGrid");
-    grid.innerHTML = "";
-    if (!catalog) return;
-    // 重建后丢弃已不存在于列表里的选择。
-    const ids = new Set(catalog.spells.map((s) => s.id));
-    for (const id of [...spellSel]) if (!ids.has(id)) spellSel.delete(id);
-    for (const s of catalog.spells) {
-      const changed = page.spells.has(s.id);
-      const item = el("div", "fi" + (changed ? " on" : ""));
-      item.dataset.id = s.id;
-      item.innerHTML =
-        `<input type="checkbox" class="pick">` +
-        `<div class="fi-main"><div class="fi-name"></div><div class="fi-sub"></div></div>` +
-        `<div class="mana-box"><span class="mana-label">法力</span>` +
-        `<input class="mana-input" type="number" data-orig="${s.mana ?? ""}"></div>`;
-      item.querySelector(".fi-name").textContent = s.name;
-      item.querySelector(".fi-sub").textContent = s.desc || "";
-      const pick = item.querySelector(".pick");
-      pick.checked = spellSel.has(s.id);
-      pick.addEventListener("change", () => {
-        if (pick.checked) spellSel.add(s.id);
-        else spellSel.delete(s.id);
-        updateSpellSel();
-      });
-      const inp = item.querySelector(".mana-input");
-      inp.value = changed ? page.spells.get(s.id) : s.mana;
-      inp.classList.toggle("changed", changed);
-      inp.addEventListener("input", () => {
-        const v = E.num(inp.value);
-        if (v !== null && !E.same(v, s.mana)) {
-          page.spells.set(s.id, v);
-          inp.classList.add("changed");
-          item.classList.add("on");
-        } else {
-          page.spells.delete(s.id);
-          inp.classList.remove("changed");
-          item.classList.remove("on");
-        }
-        $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
-        E.updateDirty();
-      });
-      grid.appendChild(item);
-    }
-    $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
-    updateSpellSel();
-  }
-
-  /** 当前可见（未被搜索/过滤藏起来）的法术 id。批量操作只作用于可见项。 */
-  function visibleSpellIds() {
-    return [...document.querySelectorAll("#spellGrid .fi")]
-      .filter((it) => it.style.display !== "none")
-      .map((it) => Number(it.dataset.id));
-  }
-
-  function updateSpellSel() {
-    const n = spellSel.size;
-    $("spellSelCount").textContent = `已选 ${n} 项`;
-    const all = $("spellCheckAll");
-    const vis = visibleSpellIds();
-    all.checked = vis.length > 0 && vis.every((id) => spellSel.has(id));
-    all.indeterminate = !all.checked && vis.some((id) => spellSel.has(id));
-  }
-
-  function setSpellSelection(ids, on) {
-    for (const id of ids) {
-      if (on) spellSel.add(id);
-      else spellSel.delete(id);
-    }
-    syncSpellCheckboxes();
-    updateSpellSel();
-  }
-
-  /** 把界面上的勾选框同步成 spellSel 的真实状态。 */
-  function syncSpellCheckboxes() {
-    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
-      const cb = it.querySelector(".pick");
-      if (cb) cb.checked = spellSel.has(Number(it.dataset.id));
-    });
-  }
-
-  /** 把选中项的法力统一设为 value / null（null = 恢复原版）。 */
-  function applySpellBulk(value) {
-    if (!catalog) return;
-    if (!spellSel.size) {
-      E.toast("请先勾选要修改的法术", "bad");
-      return;
-    }
-    let n = 0;
-    for (const id of spellSel) {
-      const s = catalog.spells.find((x) => x.id === id);
-      if (!s) continue;
-      if (value === null) {
-        page.spells.delete(id);
-      } else if (!E.same(value, s.mana)) {
-        page.spells.set(id, value);
-      } else {
-        page.spells.delete(id);
-      }
-      n++;
-    }
-    // 只刷新受影响的那几项，避免整表重建丢焦点。
-    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
-      const id = Number(it.dataset.id);
-      const s = catalog.spells.find((x) => x.id === id);
-      if (!s) return;
-      const changed = page.spells.has(id);
-      it.classList.toggle("on", changed);
-      const inp = it.querySelector(".mana-input");
-      inp.value = changed ? page.spells.get(id) : s.mana;
-      inp.classList.toggle("changed", changed);
-    });
-    $("spellCounter").textContent = `已修改 ${page.spells.size} / ${catalog.spells.length}`;
-    E.updateDirty();
-    E.toast(value === null
-      ? `已把 ${n} 项法术的法力恢复原版（应用后生效）`
-      : `已把 ${n} 项法术的法力设为 ${value}（应用后生效）`, "ok");
-  }
-
-  function spellFilter() {
-    const q = $("spellSearch").value.trim().toLowerCase();
-    const only = $("spellOnlyMod").checked;
-    document.querySelectorAll("#spellGrid .fi").forEach((it) => {
-      const okQ = !q || it.textContent.toLowerCase().includes(q);
-      const okM = !only || it.classList.contains("on");
-      it.style.display = okQ && okM ? "" : "none";
-    });
-    updateSpellSel();
-  }
-
-  function initSpells() {
-    $("spellSearch").addEventListener("input", spellFilter);
-    $("spellOnlyMod").addEventListener("change", spellFilter);
-    $("spellCheckAll").addEventListener("change", (e) => {
-      setSpellSelection(visibleSpellIds(), e.target.checked);
-    });
-    $("spellInvert").addEventListener("click", () => {
-      const vis = visibleSpellIds();
-      for (const id of vis) {
-        if (spellSel.has(id)) spellSel.delete(id);
-        else spellSel.add(id);
-      }
-      syncSpellCheckboxes();
-      updateSpellSel();
-    });
-    $("spellCheckNone").addEventListener("click", () => setSpellSelection(visibleSpellIds(), false));
-    $("spellBulkApply").addEventListener("click", () => {
-      const v = E.num($("spellBulkValue").value);
-      if (v === null) {
-        E.toast("请输入要批量设置的法力值", "bad");
-        return;
-      }
-      applySpellBulk(v);
-    });
-    $("spellBulkReset").addEventListener("click", () => applySpellBulk(null));
-    $("spellResetAll").addEventListener("click", () => {
-      page.spells.clear();
-      buildSpells();
-      spellFilter();
-      E.updateDirty();
-      E.toast("法术法力已全部还原为原版（应用后生效）", "ok");
     });
   }
 
@@ -916,59 +746,6 @@
     });
   }
 
-  // ── 7. 植物商人 ───────────────────────────────────────
-  function initBotanist() {
-    const bindNum = (id, key, resetId) => {
-      const inp = $(id);
-      inp.addEventListener("input", () => {
-        const orig = botanistOrig(key);
-        const v = E.num(inp.value);
-        page.botanist[key] = v !== null && !E.same(v, orig) ? v : null;
-        E.updateDirty();
-      });
-      $(resetId).addEventListener("click", () => {
-        inp.value = botanistOrig(key);
-        page.botanist[key] = null;
-        E.updateDirty();
-      });
-    };
-    bindNum("valReroll", "blessing", "rerollReset");
-    bindNum("valTeleReroll", "telescope", "teleRerollReset");
-
-    const slider = $("valRelic");
-    slider.addEventListener("input", () => {
-      $("valRelicShow").textContent = slider.value;
-      const orig = botanistOrig("relic");
-      const v = Number(slider.value);
-      page.botanist.relic = !E.same(v, orig) ? v : null;
-      E.updateDirty();
-    });
-    $("relicReset").addEventListener("click", () => {
-      slider.value = botanistOrig("relic");
-      $("valRelicShow").textContent = slider.value;
-      page.botanist.relic = null;
-      E.updateDirty();
-    });
-  }
-
-  function botanistOrig(key) {
-    const b = catalog?.botanist;
-    if (key === "blessing") return b ? b.blessing_reroll : 1;
-    if (key === "telescope") return b ? b.telescope_reroll : 1;
-    return b ? b.relic_slot : 1;
-  }
-
-  function syncBotanist() {
-    if (!catalog?.botanist) return;
-    $("valReroll").disabled = false;
-    $("valTeleReroll").disabled = false;
-    $("valRelic").disabled = false;
-    $("valReroll").value = page.botanist.blessing ?? catalog.botanist.blessing_reroll;
-    $("valTeleReroll").value = page.botanist.telescope ?? catalog.botanist.telescope_reroll;
-    $("valRelic").value = page.botanist.relic ?? catalog.botanist.relic_slot;
-    $("valRelicShow").textContent = $("valRelic").value;
-  }
-
   // ── 后端接口 ──────────────────────────────────────────
   function patches() {
     const out = [];
@@ -1000,15 +777,11 @@
   function edits() {
     return {
       weapons: [...page.weapons],
-      spells: Object.fromEntries(page.spells),
       rooms: Object.fromEntries(page.rooms),
       enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
       catalysts: [...page.cats],
       summon_count: page.summon,
       venom_damage: page.toggles.venom,
-      blessing_reroll: page.botanist.blessing,
-      telescope_reroll: page.botanist.telescope,
-      relic_slots: page.botanist.relic,
     };
   }
 
@@ -1016,14 +789,10 @@
     const files = [];
     const push = (f) => { if (!files.includes(f)) files.push(f); };
     if (page.weapons.size) push("array_arsenal.json");
-    if (page.spells.size) push("dictionary_spellbook.json");
     if (page.rooms.size) push("array_roombalancing.json");
     if (page.enchants.size) push("array_modificatorsbook.json");
     if (page.cats.size || page.summon !== null) push("array_voidcatalyst.json");
     if (page.toggles.venom !== null) push("array_hithandler.json");
-    if (page.botanist.blessing !== null || page.botanist.telescope !== null || page.botanist.relic !== null) {
-      push("array_botanist.json");
-    }
     return files;
   }
 
@@ -1034,12 +803,9 @@
     if (t.happy) n++;
     if (t.sword) n++;
     if (t.venom !== null) n++;
-    n += page.weapons.size + page.spells.size + page.rooms.size + page.enchants.size;
+    n += page.weapons.size + page.rooms.size + page.enchants.size;
     n += page.cats.size + (page.summon !== null ? 1 : 0);
     n += page.community.size;
-    for (const k of ["blessing", "telescope", "relic"]) {
-      if (page.botanist[k] !== null) n++;
-    }
     return n;
   }
 
@@ -1047,12 +813,10 @@
     return {
       toggles: { ...page.toggles },
       weapons: [...page.weapons],
-      spells: Object.fromEntries(page.spells),
       rooms: Object.fromEntries(page.rooms),
       enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
       cats: [...page.cats],
       summon: page.summon,
-      botanist: { ...page.botanist },
       community: [...page.community],
     };
   }
@@ -1062,13 +826,11 @@
     try {
       if (saved.toggles) Object.assign(page.toggles, saved.toggles);
       (saved.weapons || []).forEach((k) => page.weapons.add(k));
-      Object.entries(saved.spells || {}).forEach(([k, v]) => page.spells.set(Number(k), v));
       Object.entries(saved.rooms || {}).forEach(([k, v]) => page.rooms.set(k, v));
       Object.entries(saved.enchants || {}).forEach(([k, v]) => page.enchants.set(Number(k), v));
       (saved.cats || []).forEach((k) => page.cats.add(k));
       page.summon = saved.summon ?? null;
       (saved.community || []).forEach((id) => page.community.add(id));
-      if (saved.botanist) Object.assign(page.botanist, saved.botanist);
       // 界面复选框同步（目录加载后再由 build* 使用 page 状态）。
       $("tgRank").checked = page.toggles.rank;
       $("tgHappyKey").checked = page.toggles.happy;
@@ -1084,13 +846,11 @@
     catalog = data;
     await preloadPresets();
     buildWeapons();
-    buildSpells();
     buildRooms();
     buildEnchants();
     buildCatalysts();
     initEncFilters();
     syncToggles();
-    syncBotanist();
     encFilter();
     buildCommunityCards();
   };
@@ -1103,9 +863,7 @@
 
   initToggles();
   initWeapons();
-  initSpells();
   initRooms();
   initEnchants();
   initCatalysts();
-  initBotanist();
 })();

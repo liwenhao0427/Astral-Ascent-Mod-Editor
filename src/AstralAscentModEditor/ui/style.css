@@ -382,34 +382,6 @@ html, body {
   letter-spacing: .04em;
 }
 .nav-group { display: flex; flex-direction: column; }
-.nav-group-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: 0;
-  color: var(--text-body);
-  font-size: 12px;
-  text-align: left;
-  padding: 7px 12px;
-  cursor: pointer;
-  border-radius: 6px;
-}
-.nav-group-head:hover { background: var(--bg-elev); }
-.nav-group-head .nav-caret { transition: transform .12s; color: var(--dim); font-size: 10px; }
-.nav-group-head.open .nav-caret { transform: rotate(90deg); }
-.nav-group-name { flex: 1; }
-.nav-group-count { color: var(--dim); font-size: 11px; }
-.nav-group-body { display: flex; flex-direction: column; }
-.module-nav-item {
-  padding-left: 24px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.module-nav-item .mn-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.module-nav-item .mn-count { color: var(--dim); font-size: 11px; }
 
 .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .module-filter { width: auto; min-width: 128px; }
@@ -469,7 +441,150 @@ html, body {
 }
 .list-more { display: flex; justify-content: center; margin-top: 14px; }
 
-.modal #modModalBody { max-height: 58vh; overflow-y: auto; }
+.modal #mvModalBody { max-height: 58vh; overflow-y: auto; }
 .m-field label { display: flex; flex-direction: column; gap: 2px; }
 .m-hint { color: var(--dim); font-size: 10px; line-height: 1.4; }
 .m-input.changed { border-color: rgba(224, 180, 92, .6); color: var(--accent); }
+.mv-modal-group {
+  margin: 14px 0 8px;
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: .04em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+.mv-modal-group:first-child { margin-top: 0; }
+
+/* ── 通用模块视图（moduleview.js） ────────────────────────── */
+.mv-holder { display: block; }
+.mv-body { display: block; }
+.mv-more { display: flex; justify-content: center; margin-top: 12px; }
+.mv-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+.mv-grouphead {
+  margin: 18px 0 8px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 5px;
+}
+.mv-grouphead:first-child { margin-top: 4px; }
+
+/* 卡片内的小分组（初始法术 / 初始光环 / 各档价格） */
+.mv-group { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.mv-group-name { color: var(--dim); font-size: 10px; letter-spacing: .04em; }
+.mv-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-f { display: flex; align-items: center; gap: 4px; }
+.mv-f-label { color: var(--dim); font-size: 11px; white-space: nowrap; }
+.mv-f.on .mv-f-label { color: var(--accent); }
+.mv-input {
+  width: 76px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.mv-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.mv-f.on .mv-input { color: var(--accent); border-color: rgba(224, 180, 92, .45); }
+
+/* 单独成卡的条目（初始配置 · 角色卡） */
+.mod-card.mv-solo { gap: 8px; }
+.mv-chars { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.mod-sub-inline { color: var(--dim); font-size: 10px; }
+
+/* ── 搜索下拉（法术 / 光环 ID 选择） ──────────────────────── */
+.ss { position: relative; flex: 1; min-width: 120px; }
+.ss-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.ss-input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.ss-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 3px);
+  left: 0;
+  min-width: 100%;
+  max-width: 320px;
+  max-height: 232px;
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  padding: 4px;
+}
+.ss-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+.ss-item:hover { background: rgba(127, 127, 127, .14); }
+.ss-item.on { color: var(--accent); }
+.ss-item .ss-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-item .ss-id { color: var(--dim); font-size: 10px; }
+.ss-empty { padding: 6px 7px; color: var(--dim); font-size: 11px; }
+
+/* ── 初始配置页 ──────────────────────────────────────────── */
+.cfg-sub { margin-top: 14px; }
+.cfg-sub:first-of-type { margin-top: 4px; }
+.cfg-sub-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.cfg-sub-name { flex: 1; color: var(--text-body); font-size: 12px; font-weight: 600; }
+.cfg-sub.off { opacity: .5; }
+/* 初始配置页卡片之间留出更明显的间距 */
+#view-config { gap: 18px; }
+
+/* ── 等级曲线折线图 ──────────────────────────────────────── */
+.lc-legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 10px 0 6px; }
+.lc-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-body);
+  cursor: pointer;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.lc-legend-item:hover { background: var(--bg-elev); }
+.lc-legend-item.off { opacity: .45; }
+.lc-legend-item .lc-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.lc-legend-item .lc-scale { color: var(--dim); font-size: 10px; }
+.lc-legend-item .link { font-size: 11px; }
+.lc-readout {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lc-wrap { margin-top: 6px; }
+.lc-svg { width: 100%; height: auto; display: block; touch-action: none; }
+.lc-grid { stroke: var(--border); stroke-width: 1; }
+.lc-axis { fill: var(--dim); font-size: 10px; }
+.lc-line { stroke-linejoin: round; stroke-linecap: round; }
+.lc-pt { cursor: ns-resize; }
+.lc-pt:hover, .lc-pt.drag { r: 6.5; stroke: var(--bg); stroke-width: 2; }
+.lc-series.hidden { display: none; }

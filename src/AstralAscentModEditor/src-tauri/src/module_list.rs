@@ -182,17 +182,13 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef {
         id: "start_values",
         group: "角色成长",
-        title: "初始属性与法术",
+        title: "起始属性与法术",
         file: "array_playerstartingvalues.json",
-        desc: "每局开局的生命 / 法力上限，以及 6 个角色各自的 4 个起始法术、3 个起始光环与招牌法术。",
+        desc: "6 个角色各自的 4 个起始法术、3 个起始光环与招牌法术。生命 / 法力上限在「常用数值」卡片里。",
         shape: Shape::Rows { key_col: 1 },
         name: NameRule::Derived,
         rebuild: Rebuild::StartValues,
-        filters: &[FilterDef {
-            id: "hero",
-            label: "角色",
-            src: FilterSrc::Fixed(&["通用", "角色1", "角色2", "角色3", "角色4", "角色5", "角色6"]),
-        }],
+        filters: &[],
         fields: &[],
     },
     ModuleDef {
@@ -216,15 +212,14 @@ pub const MODULES: &[ModuleDef] = &[
         group: "角色成长",
         title: "植物商人",
         file: "array_botanist.json",
-        desc: "花园里 Zim-Zim 卖的永久升级。每档效果值与原版价格都可改。",
+        desc: "花园里 Zim-Zim 卖的 15 项永久升级。每项的各档价格与每档效果值都可单独改。",
         shape: Shape::Rows { key_col: 4 },
         name: NameRule::Loca(&["botanist_ability_name_ID{row}", "botanist_ability_name_ID{key}"]),
-        rebuild: Rebuild::None,
+        rebuild: Rebuild::PriceList,
         filters: &[],
         fields: &[
-            num("value", "每档效果值", 5, FieldKind::Float, true, "每买一档获得的加成"),
-            text("price", "各档价格", 1, "用 * 分隔，档数必须与效果档数一致"),
             text("comment", "原版备注", 0, "官方说明，仅供参考"),
+            num("value", "每档效果值", 5, FieldKind::Float, false, "每买一档获得的加成"),
         ],
     },
     ModuleDef {
@@ -268,52 +263,14 @@ pub const MODULES: &[ModuleDef] = &[
             num("price", "解锁价格", 7, FieldKind::Int, true, "太阳碎片价格"),
         ],
     },
-    ModuleDef {
-        id: "npc_dialogs",
-        group: "角色成长",
-        title: "NPC 对话阈值",
-        file: "array_dialogs_hubnpc.json",
-        desc: "花园 NPC 对话与商店技能的解锁进度阈值。整体调小可快速解锁全部 NPC 内容。",
-        shape: Shape::Rows { key_col: 1 },
-        name: NameRule::Compose {
-            cols: &[(0, "npcs_{v}"), (1, "hubnpcTopic_{v}")],
-            strip_at: false,
-        },
-        rebuild: Rebuild::None,
-        filters: &[FilterDef {
-            id: "npc",
-            label: "NPC",
-            src: FilterSrc::Col(0),
-        }],
-        fields: &[num(
-            "trigger",
-            "解锁阈值",
-            3,
-            FieldKind::Int,
-            true,
-            "累计到该数值时解锁对应对话",
-        )],
-    },
-    ModuleDef {
-        id: "achievements",
-        group: "角色成长",
-        title: "成就阈值",
-        file: "array_systemachievements.json",
-        desc: "89 条成就的达成阈值。注意 Steam 成就解锁后不可撤销。",
-        shape: Shape::Rows { key_col: 0 },
-        name: NameRule::Derived,
-        rebuild: Rebuild::None,
-        filters: &[],
-        fields: &[num("threshold", "达成阈值", 2, FieldKind::Float, true, "调到 1 即最快达成")],
-    },
 
     // ── 战斗数值 ────────────────────────────────────────────
     ModuleDef {
         id: "spells",
         group: "战斗数值",
-        title: "法术属性",
+        title: "法术调整",
         file: "dictionary_spellbook.json",
-        desc: "每个法术的法力消耗、元素亲和、可出等级区间，以及关联命中行的基础伤害。",
+        desc: "每个法术的法力消耗（可批量）、参数 A/B、元素亲和、可出等级区间，以及关联命中行的基础伤害。",
         shape: Shape::Keys {
             select: Select::Spellbook,
         },
@@ -599,7 +556,7 @@ pub const MODULES: &[ModuleDef] = &[
                 "其它",
             ]),
         }],
-        fields: &[num("value", "数值", 0, FieldKind::Float, true, "")],
+        fields: &[num("value", "数值", 0, FieldKind::Float, false, "")],
     },
     ModuleDef {
         id: "rooms",
@@ -842,4 +799,27 @@ pub fn global_world_name(key: &str) -> Option<String> {
 /// 按 id 查模块定义。
 pub fn find_module(id: &str) -> Option<&'static ModuleDef> {
     MODULES.iter().find(|m| m.id == id)
+}
+
+/// 模块在左侧导航里的归属。
+///
+/// 已被专门页面接管的模块（`config` = 初始配置 / `spells` = 法术调整 /
+/// `botanist` = 植物商人 / `auras` = 光环池）不再出现在「其他」tab 里；
+/// 表里没写的一律归 `other`，由「其他」tab 以卡片形式列出。
+const HOMES: &[(&str, &str)] = &[
+    ("start_values", "config"),
+    ("level_curve", "config"),
+    ("global_values", "config"),
+    ("capybara", "config"),
+    ("spells", "spells"),
+    ("botanist", "botanist"),
+    ("auras", "auras"),
+];
+
+pub fn module_home(id: &str) -> &'static str {
+    HOMES
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, home)| *home)
+        .unwrap_or("other")
 }

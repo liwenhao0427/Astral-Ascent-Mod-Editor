@@ -38,6 +38,8 @@ pub struct ModuleInfo {
     pub desc: String,
     pub count: usize,
     pub batch: bool,
+    /// 归属页面：`config` / `spells` / `botanist` / `auras` / `other`。
+    pub home: String,
 }
 
 #[derive(Serialize)]
@@ -53,7 +55,7 @@ pub struct FieldOut {
     pub label: String,
     pub file: String,
     pub pointer: String,
-    /// `int` / `float` / `text` / `bool` / `slot`
+    /// `int` / `float` / `text` / `bool`
     pub kind: String,
     pub value: Value,
     pub original: Value,
@@ -63,6 +65,12 @@ pub struct FieldOut {
     pub options: Vec<String>,
     /// 复合字段的槽位标识（前端按它重建整串），普通字段为空。
     pub slot: String,
+    /// 卡片上的分组名（如「初始法术」「初始光环」「各档价格」），空表示不分组。
+    pub group: String,
+    /// 是否在卡片上直接渲染输入控件（否则只在详情弹窗里编辑）。
+    pub inline: bool,
+    /// 搜索下拉的候选来源：`spell` / `relic`，空表示普通输入框。
+    pub option_source: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -98,6 +106,26 @@ fn kind_name(kind: FieldKind) -> &'static str {
     }
 }
 
+/// 由声明式字段定义构造输出字段（普通模块与武器被动共用）。
+pub fn plain_field(def: &ModuleDef, spec: &FieldSpec, pointer: String, value: Value) -> FieldOut {
+    FieldOut {
+        id: spec.id.to_string(),
+        label: spec.label.to_string(),
+        file: def.file.to_string(),
+        pointer,
+        kind: kind_name(spec.kind).to_string(),
+        value: value.clone(),
+        original: value,
+        batch: spec.batch,
+        hint: spec.hint.to_string(),
+        options: Vec::new(),
+        slot: String::new(),
+        group: String::new(),
+        inline: false,
+        option_source: String::new(),
+    }
+}
+
 fn rebuild_name(rebuild: Rebuild) -> &'static str {
     match rebuild {
         Rebuild::None => "none",
@@ -106,6 +134,7 @@ fn rebuild_name(rebuild: Rebuild) -> &'static str {
         Rebuild::Catalyst => "catalyst",
         Rebuild::StartValues => "startValues",
         Rebuild::Arsenal => "arsenal",
+        Rebuild::PriceList => "prices",
     }
 }
 
@@ -168,6 +197,7 @@ pub fn list_modules(game_dir: &Path) -> Vec<ModuleInfo> {
             desc: def.desc.to_string(),
             count,
             batch: def.has_batch(),
+            home: crate::module_list::module_home(def.id).to_string(),
         });
     }
     out
@@ -250,6 +280,7 @@ pub fn list_module(game_dir: &Path, id: &str) -> Result<ModuleData, String> {
             desc: def.desc.to_string(),
             count: entries.len(),
             batch: def.has_batch(),
+            home: crate::module_list::module_home(def.id).to_string(),
         },
         filters,
         entries,
@@ -328,18 +359,13 @@ fn extract_rows(def: &ModuleDef, root: &Value, namer: &Namer, key_col: usize) ->
         let fields = def
             .fields
             .iter()
-            .map(|spec| FieldOut {
-                id: spec.id.to_string(),
-                label: spec.label.to_string(),
-                file: def.file.to_string(),
-                pointer: format!("/data/{}/{row}/0", spec.col),
-                kind: kind_name(spec.kind).to_string(),
-                value: cell_value(root, row, spec.col),
-                original: cell_value(root, row, spec.col),
-                batch: spec.batch,
-                hint: spec.hint.to_string(),
-                options: Vec::new(),
-                slot: String::new(),
+            .map(|spec| {
+                plain_field(
+                    def,
+                    spec,
+                    format!("/data/{}/{row}/0", spec.col),
+                    cell_value(root, row, spec.col),
+                )
             })
             .collect();
         out.push(EntryOut {
@@ -371,19 +397,7 @@ fn extract_keys(def: &ModuleDef, root: &Value, namer: &Namer, select: Select) ->
             let fields = def
                 .fields
                 .iter()
-                .map(|spec| FieldOut {
-                    id: spec.id.to_string(),
-                    label: spec.label.to_string(),
-                    file: def.file.to_string(),
-                    pointer: format!("/data/{key}"),
-                    kind: kind_name(spec.kind).to_string(),
-                    value: value.clone(),
-                    original: value.clone(),
-                    batch: spec.batch,
-                    hint: spec.hint.to_string(),
-                    options: Vec::new(),
-                    slot: String::new(),
-                })
+                .map(|spec| plain_field(def, spec, format!("/data/{key}"), value.clone()))
                 .collect();
             let tags = def
                 .filters
@@ -520,5 +534,68 @@ mod tests {
             "归入「其它」的条目过多：{other}/{}",
             data.entries.len()
         );
+    }
+
+    /// 起始属性必须按角色聚合成 6 条，法术 / 光环字段带搜索下拉来源。
+    #[test]
+    fn start_values_grouped_by_hero() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "start_values").unwrap();
+        assert_eq!(data.entries.len(), 6, "6 个角色各一条");
+        for entry in &data.entries {
+            assert!(
+                entry.name.chars().any(|c| !c.is_ascii()),
+                "角色名应是游戏内中文名：{}",
+                entry.name
+            );
+            let spells = entry
+                .fields
+                .iter()
+                .filter(|f| f.option_source == "spell")
+                .count();
+            let relics = entry
+                .fields
+                .iter()
+                .filter(|f| f.option_source == "relic")
+                .count();
+            assert_eq!(spells, 4, "{} 应有 4 个起始法术", entry.name);
+            assert_eq!(relics, 3, "{} 应有 3 个起始光环", entry.name);
+            assert!(
+                entry.fields.iter().all(|f| f.inline),
+                "起始属性字段都应能在卡片上直接编辑"
+            );
+            // 初始法术与初始光环必须分属不同的分组，界面上才是两张不同的卡。
+            assert!(entry.fields.iter().any(|f| f.group == "初始法术"));
+            assert!(entry.fields.iter().any(|f| f.group == "初始光环"));
+        }
+    }
+
+    /// 植物商人的各档价格必须拆成独立字段，档数与原串一致，且不支持批量。
+    #[test]
+    fn botanist_prices_split() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "botanist").unwrap();
+        assert_eq!(data.entries.len(), 15, "15 项永久升级");
+        assert!(!data.info.batch, "植物商人不应有批量操作");
+        for entry in &data.entries {
+            let raw = entry.raw.clone().unwrap_or_default();
+            let tiers = raw.split('*').filter(|s| !s.trim().is_empty()).count();
+            let prices = entry
+                .fields
+                .iter()
+                .filter(|f| f.slot.starts_with("price:"))
+                .count();
+            assert_eq!(prices, tiers, "{} 的各档价格数量与原始串不一致", entry.name);
+            assert!(prices > 0, "{} 应有各档价格字段", entry.name);
+            assert!(
+                entry
+                    .fields
+                    .iter()
+                    .filter(|f| f.slot.starts_with("price:"))
+                    .all(|f| f.inline && f.group == "各档价格"),
+                "{} 的各档价格应能在卡片上直接编辑",
+                entry.name
+            );
+        }
     }
 }

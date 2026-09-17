@@ -44,6 +44,14 @@
     persist: () => {},
     setCatalog: () => {},
     exportState: () => ({}),
+    /** 初始配置页由 config.js 接管渲染。 */
+    renderConfig: () => {},
+  };
+
+  // 需要在切换导航时单独挂载的页面（初始配置 / 法术调整 / 植物商人 / 光环池 / 其他）。
+  const PAGES = {};
+  pages.registerPage = (name, page) => {
+    PAGES[name] = page;
   };
 
   const $ = (id) => document.getElementById(id);
@@ -91,8 +99,6 @@
   }
 
   const fmtTime = (s) => (s ? new Date(s * 1000).toLocaleString() : "-");
-  const fmtNumber = (v, isInt) =>
-    v === null || v === undefined ? "?" : isInt ? String(Math.round(v)) : String(Math.round(v * 10000) / 10000);
   const num = (t) => (Number.isFinite(Number(t)) ? Number(t) : null);
   const same = (a, b) =>
     a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) < 1e-6;
@@ -105,6 +111,14 @@
       item.classList.add("active");
       $("view-" + item.dataset.view).classList.add("active");
       if (item.dataset.view === "backup") loadBackups();
+      // 模块页面按需挂载（首次进入才读数据）。
+      const page = PAGES[item.dataset.view];
+      if (page && page.mount) {
+        Promise.resolve(page.mount()).catch((err) => {
+          console.error(err);
+          toast("页面加载失败：" + err, "bad");
+        });
+      }
     });
   });
 
@@ -149,7 +163,7 @@
    * → 配置记录的目录 → Steam / Epic / 常见路径。
    */
   async function detect() {
-    // 注意：boot() 期间 MODULES 还没加载完，这里只在已经就绪时刷新。
+    // 注意：boot() 期间模块清单还没加载完，这里只在已经就绪时刷新。
     try {
       const found = await invoke("detect_game_dir");
       if (found) {
@@ -181,11 +195,10 @@
         if (!(p.id in state.edits)) state.edits[p.id] = p.current;
         if (!(p.group in state.groupEnabled)) state.groupEnabled[p.group] = true;
       }
-      renderParams();
       renderFiles();
       renderBadge(report);
       $("baselineInfo").textContent = report.has_baseline
-        ? "已初始化；重新初始化会以当前数据重建基准"
+        ? "已初始化；重新计算会以当前数据重建基准"
         : "尚未初始化，点右侧按钮建立基准并备份";
 
       // 页面状态只恢复一次（之后以界面为准，应用修改时再落盘）。
@@ -197,7 +210,7 @@
         }
         state.hydrated = true;
         pages.hydrate(state.savedPageState);
-        if (window.MODULES) window.MODULES.hydrate(state.savedPageState);
+        if (window.MSTATE) window.MSTATE.hydrate(state.savedPageState);
       }
 
       // 数据 Mod 页面的实时条目。
@@ -209,12 +222,37 @@
         toast("数据条目加载失败：" + err, "bad");
       }
 
+      // 模块清单（初始配置 / 法术调整 / 植物商人 / 光环池 / 其他都要用）。
+      try {
+        if (window.MSTATE) await window.MSTATE.loadInfos();
+      } catch (err) {
+        console.error(err);
+        toast("模块清单加载失败：" + err, "bad");
+      }
+
+      // 初始配置页现在才渲染：它要同时用基础数值与模块清单。
+      try {
+        await pages.renderConfig(state.report);
+      } catch (err) {
+        console.error(err);
+        toast("初始配置渲染失败：" + err, "bad");
+      }
+      for (const name of Object.keys(PAGES)) {
+        const page = PAGES[name];
+        if (name === "config" || !page.refresh) continue;
+        try {
+          page.refresh();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
       setStatus(report.message, report.ok ? "ok" : "");
       updateDirty();
       loadBackups();
     } catch (err) {
       state.report = null;
-      renderParams();
+      Promise.resolve(pages.renderConfig(null)).catch(() => {});
       renderFiles();
       setBadge("校验失败", "bad");
       setStatus(String(err), "bad");
@@ -228,105 +266,9 @@
   }
 
   // ── 参数（基础数值） ──────────────────────────────────
+  // 具体渲染在 config.js 的「常用数值」卡片里；这里只负责触发。
   function renderParams() {
-    const container = $("paramsContainer");
-    const report = state.report;
-    if (!report || !report.params.length) {
-      container.innerHTML = '<div class="card"><div class="empty">先选择游戏目录并校验</div></div>';
-      return;
-    }
-    const groups = new Map();
-    for (const p of report.params) {
-      if (!groups.has(p.group)) groups.set(p.group, []);
-      groups.get(p.group).push(p);
-    }
-    container.innerHTML = "";
-    for (const [group, items] of groups) container.appendChild(buildParamCard(group, items));
-  }
-
-  function buildParamCard(group, items) {
-    const card = document.createElement("div");
-    card.className = "card";
-    const head = document.createElement("div");
-    head.className = "card-head";
-    const missing = items.filter((p) => !p.present).length;
-    const files = [...new Set(items.map((item) => item.file))].join("、");
-    head.innerHTML = `<h2>${group} <span class="module-file mono">${files}</span></h2>`;
-    const actions = document.createElement("div");
-    actions.className = "card-actions";
-    const count = document.createElement("span");
-    count.className = "dim";
-    count.textContent = missing ? `${items.length} 项 · ${missing} 项缺失` : `${items.length} 项`;
-    const sw = document.createElement("label");
-    sw.className = "switch";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = state.groupEnabled[group] !== false;
-    cb.addEventListener("change", () => {
-      state.groupEnabled[group] = cb.checked;
-      card.classList.toggle("disabled-card", !cb.checked);
-      updateDirty();
-    });
-    const knob = document.createElement("i");
-    sw.append(cb, knob);
-    actions.append(count, sw);
-    head.append(actions);
-    card.appendChild(head);
-
-    for (const p of items) card.appendChild(buildParamField(p));
-    if (!cb.checked) card.classList.add("disabled-card");
-    return card;
-  }
-
-  function buildParamField(p) {
-    const row = document.createElement("div");
-    row.className = "field param" + (p.present ? "" : " missing");
-    const label = document.createElement("label");
-    label.textContent = p.label;
-    const input = document.createElement("input");
-    input.type = "number";
-    input.step = p.is_int ? "1" : "0.05";
-    input.disabled = !p.present;
-    const current = state.edits[p.id];
-    input.value = p.present ? fmtNumber(current !== undefined ? current : p.current, p.is_int) : "";
-    if (!p.present) input.placeholder = "当前版本无此键";
-
-    const origin = document.createElement("span");
-    origin.className = "dim";
-    origin.textContent = p.present ? `原版 ${fmtNumber(p.baseline ?? p.current, p.is_int)}` : "键缺失";
-
-    const mark = document.createElement("span");
-    mark.className = "mark";
-    const help = document.createElement("span");
-    help.className = "param-help";
-    help.textContent = p.hint;
-
-    input.addEventListener("input", () => {
-      state.edits[p.id] = num(input.value);
-      refreshMark(p, mark);
-      updateDirty();
-    });
-    row.append(label, input, origin, mark, help);
-    refreshMark(p, mark);
-    return row;
-  }
-
-  function refreshMark(p, el) {
-    const edited = state.edits[p.id];
-    const base = p.baseline ?? p.current;
-    if (!p.present) {
-      el.textContent = "";
-      el.className = "mark";
-    } else if (edited === null || edited === undefined) {
-      el.textContent = "无效";
-      el.className = "mark bad";
-    } else if (!same(edited, base)) {
-      el.textContent = "已改";
-      el.className = "mark warn";
-    } else {
-      el.textContent = "";
-      el.className = "mark";
-    }
+    return pages.renderConfig(state.report);
   }
 
   function collectValues() {
@@ -350,7 +292,7 @@
   /** 收集当前界面的完整改动载荷，供预览与应用两处共用。 */
   function collectPayload() {
     const edits = pages.edits() || {};
-    edits.module_edits = window.MODULES ? window.MODULES.collectEdits() : [];
+    edits.module_edits = window.MSTATE ? window.MSTATE.collectEdits() : [];
     return {
       values: collectValues(),
       patches: pages.patches(),
@@ -566,7 +508,7 @@
       const value = edited === null || edited === undefined ? base : edited;
       if (!same(value, base)) count++;
     }
-    const pageCount = pages.dirtyCount() + (window.MODULES ? window.MODULES.dirty() : 0);
+    const pageCount = pages.dirtyCount() + (window.MSTATE ? window.MSTATE.dirty() : 0);
     const total = count + pageCount;
     if (total) {
       setStatus(`共 ${total} 处改动（基础数值 ${count} · 数据 Mod ${pageCount}），点「应用修改」写入`, "warn");
@@ -656,6 +598,8 @@
   async function doVerifyBaseline() {
     try {
       await invoke("init_baseline", { gameDir: state.gameDir });
+      // 基准换了，模块缓存与候选表都要重新读。
+      if (window.MSTATE) window.MSTATE.invalidate();
       await verify();
       showResult("基准已建立", ["已记录当前游戏数据的原值，并备份了原始文件。"], "ok");
     } catch (err) {
@@ -700,7 +644,7 @@
       // 落盘页面状态，下次启动按界面还原。
       try {
         const pageState = pages.exportState() || {};
-        if (window.MODULES) Object.assign(pageState, window.MODULES.exportState());
+        if (window.MSTATE) Object.assign(pageState, window.MSTATE.exportState());
         await invoke("save_editor_state", { gameDir: state.gameDir, state: pageState });
       } catch (err) {
         console.error(err);
@@ -770,7 +714,7 @@
     const selected = new Set();
     for (const p of pages.patches()) selected.add(p.target);
     for (const f of pages.editTargets()) selected.add(f);
-    if (window.MODULES) for (const f of window.MODULES.targets()) selected.add(f);
+    if (window.MSTATE) for (const f of window.MSTATE.targets()) selected.add(f);
     const known = new Set(CATALOG_FILES);
     if (state.report) for (const f of state.report.files) known.add(f.file);
     return [...known].filter((t) => !selected.has(t));
@@ -907,7 +851,6 @@
     // 配置目录由后端作为后备候选使用，不能遮蔽编辑器自身所在目录。
     await detect();
     refreshSaveDir();
-    if (window.MODULES) await window.MODULES.init();
   }
 
   async function refreshSaveDir() {

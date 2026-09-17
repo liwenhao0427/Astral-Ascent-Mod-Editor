@@ -1,0 +1,24 @@
+// 光环池页：array_relicsbook.json 的 416 个光环。
+//
+// 出现权重填 0 即从池中移除；档位 1-4 对应普通 / 英雄 / 神话 / 星界。
+// 单独一个 tab，复用 moduleview 的通用视图。
+(function () {
+  "use strict";
+
+  const E = window.EDITOR;
+  const V = window.MVIEW;
+
+  const view = V.create("auras", {
+    host: "auraHost",
+    hint:
+      "用法：搜索框按名称或行号找光环；「出现权重」调 0 就不再出现在光环祭坛的候选里，" +
+      "「档位」决定它算普通 / 英雄 / 神话 / 星界。勾选多条后可批量统一权重或按倍率缩放。",
+  });
+
+  window.AURAPAGE = {
+    mount: () => view.mount(),
+    refresh: () => view.refresh(),
+  };
+
+  E.pages.registerPage("auras", window.AURAPAGE);
+})();

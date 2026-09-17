@@ -49,8 +49,6 @@ pub struct SpellEntry {
     pub name: String,
     pub desc: String,
     pub mana: Option<f64>,
-    /// spellbook 里的原始字符串，应用法力修改时按段替换。
-    pub raw: String,
 }
 
 #[derive(Serialize)]
@@ -88,8 +86,6 @@ pub struct Catalog {
     pub catalysts: Vec<CatalystEntry>,
     /// 毒液行的位置与原版伤害（用于「毒液伤害」动态补丁）。
     pub venom: Option<VenomInfo>,
-    /// 植物商人升级项原版值（用于「植物商人」页的默认显示与还原）。
-    pub botanist: Option<BotanistInfo>,
 }
 
 #[derive(Serialize)]
@@ -97,14 +93,6 @@ pub struct VenomInfo {
     pub row: usize,
     pub min: f64,
     pub max: f64,
-}
-
-/// 植物商人三个升级项的原版值（按 stats tag 定位）。
-#[derive(Serialize)]
-pub struct BotanistInfo {
-    pub relic_slot: f64,
-    pub blessing_reroll: f64,
-    pub telescope_reroll: f64,
 }
 
 // ── 编辑载荷 ──────────────────────────────────────────────
@@ -126,9 +114,6 @@ pub struct Edits {
     /// 武器被动三元组 "h_w_p"，解锁门槛 → 1。
     #[serde(default)]
     pub weapons: Vec<String>,
-    /// 法术 id → 法力消耗。
-    #[serde(default)]
-    pub spells: HashMap<String, f64>,
     /// 房间 id → 权重（0 = 不再出现）。
     #[serde(default)]
     pub rooms: HashMap<String, f64>,
@@ -144,16 +129,11 @@ pub struct Edits {
     /// 毒液每跳伤害（原版 4）。
     #[serde(default)]
     pub venom_damage: Option<f64>,
-    /// 赐福重掷次数（原版 1）。
-    #[serde(default)]
-    pub blessing_reroll: Option<f64>,
-    /// 诅咒望远镜重掷次数（原版 1）。
-    #[serde(default)]
-    pub telescope_reroll: Option<f64>,
-    /// 遗物槽位（原版 1）。
-    #[serde(default)]
-    pub relic_slots: Option<f64>,
     /// 通用模块页面的编辑（直接落到文件的某个 JSON Pointer）。
+    ///
+    /// 「初始配置」「法术调整」「植物商人」「其他」以及原来那七个页面里
+    /// 由数据模块承担的部分，全部走这一条路径写入——同一个单元格只有一条
+    /// 写入路径，不会出现「模块编辑覆盖手改值」的情况。
     #[serde(default)]
     pub module_edits: Vec<crate::modules::ModuleEdit>,
 }
@@ -170,9 +150,6 @@ impl Edits {
         if !self.weapons.is_empty() {
             push("array_arsenal.json");
         }
-        if !self.spells.is_empty() {
-            push("dictionary_spellbook.json");
-        }
         if !self.rooms.is_empty() {
             push("array_roombalancing.json");
         }
@@ -184,12 +161,6 @@ impl Edits {
         }
         if self.venom_damage.is_some() {
             push("array_hithandler.json");
-        }
-        if self.blessing_reroll.is_some()
-            || self.telescope_reroll.is_some()
-            || self.relic_slots.is_some()
-        {
-            push("array_botanist.json");
         }
         for file in crate::modules::module_edit_files(&self.module_edits) {
             push(&file);
@@ -326,20 +297,6 @@ pub(crate) fn dict_str(root: &Value, key: &str) -> Option<String> {
 
 // ── 列表提取 ──────────────────────────────────────────────
 
-/// spellbook 字符串按 `|` 分段后替换某一段（保留原有空白风格）。
-pub(crate) fn replace_segment(raw: &str, index: usize, new_text: &str) -> String {
-    let mut parts: Vec<String> = raw.split('|').map(|s| s.to_string()).collect();
-    if let Some(seg) = parts.get_mut(index) {
-        let trimmed = seg.trim();
-        if trimmed.is_empty() {
-            *seg = new_text.to_string();
-        } else {
-            *seg = seg.replace(trimmed, new_text);
-        }
-    }
-    parts.join("|")
-}
-
 /// 解析 Progression token："10_1;20_1" → [(10,1),(20,1)]。
 pub(crate) fn parse_token(raw: &str) -> Vec<(f64, f64)> {
     raw.split(';')
@@ -444,7 +401,6 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
                 name,
                 desc,
                 mana,
-                raw,
             });
         }
     }
@@ -524,30 +480,6 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
     // 毒液：array_hithandler 中 Handler ID = effect_poison 的行。
     let venom = find_venom(&hithandler);
 
-    // 植物商人：array_botanist 按 stats tag（col 4）定位，数值在 col 5。
-    let botanist = load("array_botanist.json").ok().map(|botanist| {
-        let rows = botanist
-            .get("data")
-            .and_then(|d| d.as_array())
-            .and_then(|cols| cols.first())
-            .and_then(|c| c.as_array())
-            .map(|a| a.len())
-            .unwrap_or(0);
-        let find = |tag: &str| {
-            for row in 1..rows {
-                if cell_str(&botanist, row, 4) == tag {
-                    return cell_num(&botanist, row, 5).unwrap_or(0.0);
-                }
-            }
-            0.0
-        };
-        BotanistInfo {
-            relic_slot: find("relicSlot"),
-            blessing_reroll: find("perkReroll"),
-            telescope_reroll: find("telescopeReroll"),
-        }
-    });
-
     Ok(Catalog {
         weapons,
         spells,
@@ -555,8 +487,65 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
         enchants,
         catalysts,
         venom,
-        botanist,
     })
+}
+
+/// 下拉候选项（法术 / 光环）。
+#[derive(Serialize)]
+pub struct OptionItem {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct OptionSets {
+    pub spells: Vec<OptionItem>,
+    pub relics: Vec<OptionItem>,
+}
+
+/// 「初始配置」里法术 / 光环搜索下拉的候选表。
+///
+/// 法术名直接复用 [`list_catalog`] 的结果，保证与「法术调整」页显示的名字完全一致；
+/// 光环 ID 就是 `array_relicsbook.json` 的行号（`relic_name_0` = 空光环槽，
+/// 所以编号 0 作为「空」放在最前面）。
+pub fn list_options(game_dir: &Path) -> Result<OptionSets, String> {
+    let catalog = list_catalog(game_dir)?;
+    let spells = catalog
+        .spells
+        .iter()
+        .map(|s| OptionItem {
+            id: s.id,
+            name: s.name.clone(),
+        })
+        .collect();
+
+    let relics_raw = backup::load_source(game_dir, "array_relicsbook.json")?;
+    let loca = backup::load_source(game_dir, "dictionary_localisation_chinese_simplified.json")?;
+    let rows = relics_raw
+        .get("data")
+        .and_then(|d| d.as_array())
+        .and_then(|cols| cols.first())
+        .and_then(|c| c.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+    let mut relics = vec![OptionItem {
+        id: 0,
+        name: "空（不使用）".to_string(),
+    }];
+    for row in 1..rows {
+        let name = dict_str(&loca, &format!("relic_name_{row}"))
+            .map(|s| strip_tags(&s).trim().to_string())
+            .unwrap_or_default();
+        if name.is_empty() {
+            continue;
+        }
+        relics.push(OptionItem {
+            id: row as i64,
+            name,
+        });
+    }
+
+    Ok(OptionSets { spells, relics })
 }
 
 fn find_venom(hithandler: &Value) -> Option<VenomInfo> {
@@ -618,15 +607,6 @@ mod tests {
     }
 
     #[test]
-    fn spell_segment_replace() {
-        let raw = "Anim_CSPELL_1| 0 | 2 ||6 | |+|4||fire|155|1-9";
-        assert_eq!(
-            replace_segment(raw, 2, "1"),
-            "Anim_CSPELL_1| 0 | 1 ||6 | |+|4||fire|155|1-9"
-        );
-    }
-
-    #[test]
     fn real_game_catalog() {
         let dir = Path::new(REAL_GAME);
         if !dir.is_dir() {
@@ -640,9 +620,20 @@ mod tests {
         let venom = catalog.venom.expect("应能找到毒液行");
         assert_eq!(venom.min, 4.0);
         assert_eq!(venom.max, 4.0);
-        let bot = catalog.botanist.expect("应能读取植物商人升级项");
-        assert_eq!(bot.relic_slot, 1.0);
-        assert_eq!(bot.blessing_reroll, 1.0);
-        assert_eq!(bot.telescope_reroll, 1.0);
+    }
+
+    /// 下拉候选：法术必须有名字，光环必须覆盖整张表且 0 号是「空」。
+    #[test]
+    fn real_game_options() {
+        let dir = Path::new(REAL_GAME);
+        if !dir.is_dir() {
+            return;
+        }
+        let options = list_options(dir).expect("候选表应能读出");
+        assert!(options.spells.len() > 150, "法术候选应有 200 个左右");
+        assert!(options.spells.iter().all(|s| !s.name.is_empty()));
+        assert_eq!(options.relics.first().map(|r| r.id), Some(0), "0 号应是空槽");
+        assert!(options.relics.len() > 300, "光环候选应有 400 个左右");
+        assert!(options.relics.iter().all(|r| !r.name.is_empty()));
     }
 }
