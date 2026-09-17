@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::backup;
-use crate::catalog::cell_value;
+use crate::catalog::{cell_text, cell_value};
 use crate::module_list::{find_module, global_family, global_world_name, MODULES};
 use crate::module_names::{one_line, Namer};
 use crate::module_specs::*;
@@ -80,6 +80,12 @@ pub struct EntryOut {
     pub name: String,
     /// 副标题：原始语义键。
     pub sub: String,
+    /// 条目的人话说明（可选，空串表示没有）。
+    ///
+    /// 目前只有光环池用到：`array_relicsbook.json` 没有描述列，但每一行的
+    /// 语义标签在本地化里都有 `auraEffect_<标签>` 模板，拼起来就是游戏内
+    /// 显示的那段效果说明，见 [`crate::module_names::aura_desc`]。
+    pub desc: String,
     /// 与 `ModuleData::filters` 顺序一一对应的筛选标签。
     pub tags: Vec<String>,
     pub fields: Vec<FieldOut>,
@@ -256,19 +262,6 @@ fn count_entries(game_dir: &Path, def: &ModuleDef) -> Result<usize, String> {
     })
 }
 
-/// 取单元格文本。
-///
-/// 多数表的键是字符串，但 `array_levelcurve` / `array_difficultyprogression` /
-/// `array_destinylevel_stats` / `array_roomspawners` 这几张表的键是 JSON **数字**，
-/// 用 `cell_str` 会得到空串并把整表跳过，所以这里对数字做一次转文本。
-fn cell_text(root: &Value, row: usize, col: usize) -> String {
-    match cell_value(root, row, col) {
-        Value::String(s) => s,
-        Value::Null => String::new(),
-        other => other.to_string(),
-    }
-}
-
 fn row_count(root: &Value) -> usize {
     root.get("data")
         .and_then(|d| d.as_array())
@@ -403,12 +396,26 @@ fn extract_rows(def: &ModuleDef, root: &Value, namer: &Namer, key_col: usize) ->
             key: format!("r{row}"),
             name: one_line(&namer.resolve(&def.name, &key, row, None, Some(root))),
             tags: entry_tags(def, root, row, &key),
+            desc: entry_desc(def, root, namer, row),
             sub: key,
             fields,
             raw: None,
         });
     }
     out
+}
+
+/// 少数模块在通用字段之外还要补一段人话说明。
+///
+/// 目前只有光环池：`array_relicsbook.json` 没有描述列，说明文字要靠
+/// `auraEffect_<语义标签>` 本地化模板拼出来（见 [`crate::module_names::aura_desc`]）。
+/// 用一张小表按模块 id 分派，避免为这一个模块给 `ModuleDef` 加字段、
+/// 进而改动全部 35 个模块定义。
+fn entry_desc(def: &ModuleDef, root: &Value, namer: &Namer, row: usize) -> String {
+    match def.id {
+        "auras" => crate::module_names::aura_desc(namer, root, row),
+        _ => String::new(),
+    }
 }
 
 fn extract_keys(def: &ModuleDef, root: &Value, namer: &Namer, select: Select) -> Vec<EntryOut> {
@@ -442,6 +449,7 @@ fn extract_keys(def: &ModuleDef, root: &Value, namer: &Namer, select: Select) ->
                 key: key.clone(),
                 name: dict_display_name(def, namer, key),
                 sub: key.clone(),
+                desc: String::new(),
                 tags,
                 fields,
                 raw: None,
@@ -661,9 +669,74 @@ mod tests {
                 .find(|f| f.id == "mana")
                 .unwrap_or_else(|| panic!("{} 缺少法力消耗字段", entry.key));
             assert!(
-                mana.inline && mana.batch,
-                "{} 的法力消耗应能在卡片上直接编辑并批量",
+                mana.inline,
+                "{} 的法力消耗应能在卡片上直接编辑",
                 entry.key
+            );
+            // 招牌法术（uSpell 特性法术）原版法力段为空、靠冷却驱动，
+            // 不参与批量；其余法术的法力是唯一可批量字段。
+            let raw = entry.raw.clone().unwrap_or_default();
+            let seg = raw.split('|').nth(2).unwrap_or("").trim().to_string();
+            if seg.is_empty() {
+                assert!(!mana.batch, "{} 是特性法术，法力不应参与批量", entry.key);
+                assert!(
+                    !entry.fields.iter().any(|f| f.batch),
+                    "{} 不应有任何可批量字段（否则会被全选勾上）",
+                    entry.key
+                );
+            } else {
+                assert!(mana.batch, "{} 的法力消耗应可批量", entry.key);
+            }
+        }
+    }
+
+    /// 光环池要显示中文效果描述（由 `auraEffect_<语义标签>` 模板拼出）。
+    #[test]
+    fn aura_descriptions_are_composed() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "auras").unwrap();
+        let with_desc = data.entries.iter().filter(|e| !e.desc.is_empty()).count();
+        assert!(
+            with_desc * 2 > data.entries.len(),
+            "能拼出描述的光环太少：{with_desc}/{}",
+            data.entries.len()
+        );
+        for entry in &data.entries {
+            assert!(
+                !entry.desc.contains("{aura_effectValue}"),
+                "{} 的描述还留着未替换的占位符：{}",
+                entry.key,
+                entry.desc
+            );
+            assert!(
+                !entry.desc.contains("%%"),
+                "{} 的描述里百分比重复了：{}",
+                entry.key,
+                entry.desc
+            );
+        }
+        // 少量光环的模板本身引用了游戏里不存在的键（如 `{playerLife_high_value}`），
+        // 那几条会原样留着花括号 —— 这是数据的问题，不是拼接逻辑的问题，只做上限约束。
+        let unresolved = data
+            .entries
+            .iter()
+            .filter(|e| e.desc.contains('{'))
+            .count();
+        assert!(
+            unresolved < 20,
+            "有 {unresolved} 条描述没展开干净，拼接逻辑可能退化"
+        );
+        // 抽查一条已知结果，防止模板拼接逻辑悄悄退化。
+        let fire = data
+            .entries
+            .iter()
+            .find(|e| e.name == "烈火报应II")
+            .expect("应有「烈火报应II」");
+        for expect in ["火盾", "点燃", "30%"] {
+            assert!(
+                fire.desc.contains(expect),
+                "「烈火报应II」的描述缺少「{expect}」：{}",
+                fire.desc
             );
         }
     }
@@ -699,5 +772,26 @@ mod tests {
 
         let spells = list_module(dir, "chance_spell").unwrap();
         assert_eq!(spells.entries.len(), 6, "6 个与法术出现相关的全局键");
+    }
+
+    /// 「概率」页靠 `list_modules` 返回的 `home == "chance"` 找到自己的模块，
+    /// 这一条保证导航归属不会因为改 HOMES 而悄悄失效（页面会整页空白）。
+    #[test]
+    fn chance_modules_are_routed_to_chance_page() {
+        let Some(dir) = game() else { return };
+        let infos = list_modules(dir);
+        let ids: Vec<&str> = infos
+            .iter()
+            .filter(|i| i.home == "chance")
+            .map(|i| i.id.as_str())
+            .collect();
+        assert_eq!(
+            ids,
+            vec!["chance_aura", "chance_gambit", "chance_spell", "spell_level"],
+            "概率页的 4 个模块必须都归入 chance"
+        );
+        for info in infos.iter().filter(|i| i.home == "chance") {
+            assert!(info.count > 0, "{} 的条目数为 0，页面上会是空的", info.id);
+        }
     }
 }

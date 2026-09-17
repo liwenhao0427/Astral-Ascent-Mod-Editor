@@ -423,7 +423,8 @@ pub const MODULES: &[ModuleDef] = &[
         group: "构筑池",
         title: "光环池",
         file: "array_relicsbook.json",
-        desc: "416 个光环的效果数值、出现权重与档位。权重填 0 即从池中移除。",
+        desc: "416 个光环的效果数值、出现权重与档位。权重填 0 即从池中移除。\
+               卡片上的中文描述由 `auraEffect_<语义标签>` 本地化模板拼出，即游戏内的效果说明。",
         shape: Shape::Rows { key_col: 0 },
         name: NameRule::Loca(&["relic_name_{row}"]),
         rebuild: Rebuild::None,

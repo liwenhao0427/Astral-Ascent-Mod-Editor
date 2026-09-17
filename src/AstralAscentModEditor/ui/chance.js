@@ -68,7 +68,12 @@
     host.appendChild(introCard());
     if (!infos.length) {
       host.appendChild(
-        V.el("div", "card", '<div class="empty">没有归入「概率」的数据表</div>')
+        V.el(
+          "div",
+          "card",
+          '<div class="empty">还没有读到模块清单：请先在顶部选择游戏目录并点「校验」，' +
+            "再回到本页（本页的 4 个数据表靠模块清单里的归属信息定位）。</div>"
+        )
       );
       return;
     }
@@ -81,7 +86,16 @@
   }
 
   async function mount() {
-    if (!built) {
+    // 模块归属靠 list_modules 的 home 字段：用户若在校验完成前就点进来，
+    // 清单还是空的，这里主动补读一次，避免整页空白。
+    try {
+      await M.loadInfos();
+    } catch (err) {
+      console.error("读取模块清单失败", err);
+    }
+    const ready = M.state.infos.some((info) => info.home === "chance");
+    // 首次进入，或上次构建时清单还没就绪（会渲染成空页）时重建。
+    if (!built || (!views.length && ready)) {
       build();
       built = true;
     }

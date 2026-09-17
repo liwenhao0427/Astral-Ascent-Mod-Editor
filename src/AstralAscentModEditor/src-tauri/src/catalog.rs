@@ -251,6 +251,18 @@ pub(crate) fn cell_value(root: &Value, row: usize, col: usize) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// 取单元格文本。
+///
+/// 多数表的单元格是字符串，但有些是 JSON 数字（等级曲线、难度分配、
+/// 光环的数值列等），用 `cell_str` 会得到空串，这里对数字做一次转文本。
+pub(crate) fn cell_text(root: &Value, row: usize, col: usize) -> String {
+    match cell_value(root, row, col) {
+        Value::String(s) => s,
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
 pub(crate) fn set_cell(
     root: &mut Value,
     row: usize,

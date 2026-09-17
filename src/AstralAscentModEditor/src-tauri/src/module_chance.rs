@@ -137,6 +137,7 @@ pub fn extract_tier_chance(def: &ModuleDef, root: &Value) -> Vec<EntryOut> {
         out.push(EntryOut {
             key: format!("r{}", i + 1),
             name: format!("世界 {}", i + 1),
+            desc: String::new(),
             sub: format!("{key}   四档合计 {total}"),
             tags: Vec::new(),
             fields,
@@ -206,6 +207,7 @@ pub fn extract_level_range(def: &ModuleDef, root: &Value) -> Vec<EntryOut> {
         out.push(EntryOut {
             key: (*key).to_string(),
             name: (*label).to_string(),
+            desc: String::new(),
             sub: format!("{key}   原版 {raw}"),
             tags: Vec::new(),
             fields,

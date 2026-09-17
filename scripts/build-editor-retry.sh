@@ -46,6 +46,43 @@ export LIB="${VCROOT_WIN}\\lib\\x64;${SDKROOT_WIN}\\Lib\\${SDKVER}\\ucrt\\x64;${
 
 cd "$PROJDIR" || exit 1
 
+# ── 前端资源自检 ────────────────────────────────────────────────
+# ui/ 是压缩后嵌进二进制的，少一个 <script> 标签不会报错，只会让对应页面
+# 静默空白（曾经因为漏写 chance.js 的标签白跑一轮），所以构建前先对一遍。
+UI_DIR="$PROJDIR/../ui"
+check_ui_refs() {
+  local html="$UI_DIR/index.html" js base bad=0
+
+  if [ ! -f "$html" ]; then
+    echo "[build-editor] ✗ 找不到 $html"
+    return 1
+  fi
+
+  for js in "$UI_DIR"/*.js; do
+    base=$(basename "$js")
+    if ! grep -q "src=\"$base\"" "$html"; then
+      echo "[build-editor] ✗ index.html 没有引用 $base（该页会静默空白）"
+      bad=1
+    fi
+  done
+
+  while read -r base; do
+    [ -z "$base" ] && continue
+    if [ ! -f "$UI_DIR/$base" ]; then
+      echo "[build-editor] ✗ index.html 引用了不存在的 $base"
+      bad=1
+    fi
+  done < <(grep -oE 'src="[^"]+\.js"' "$html" | sed 's/src="//; s/"$//')
+
+  return $bad
+}
+
+if ! check_ui_refs; then
+  echo "[build-editor] 前端资源自检失败，已中止构建（修好 ui/index.html 的 <script> 引用后重试）"
+  exit 1
+fi
+echo "[build-editor] 前端资源自检通过"
+
 # check / test 模式不需要重试，直接跑
 if [ "$MODE" = "check" ] || [ "$MODE" = "test" ]; then
   echo "[build-editor] cargo $MODE --release"

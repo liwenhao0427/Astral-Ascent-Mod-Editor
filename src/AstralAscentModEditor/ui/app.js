@@ -720,17 +720,39 @@
     return [...known].filter((t) => !selected.has(t));
   }
 
+  /**
+   * 危险操作前的二次确认。
+   *
+   * 注意：**不能用全局 `confirm()`**。dialog 插件的 init 脚本会把 `window.confirm`
+   * 改写成调用 `plugin:dialog|confirm`（见 tauri-plugin-dialog 的 `init-iife.js`），
+   * 而 2.x 的权限表里 `dialog:default` 只放开 message / save / open，
+   * `allow-confirm` 已废弃并改成 `message` 的别名 —— 于是全局 confirm 会直接抛
+   * 「Command plugin:dialog|confirm not allowed by ACL」，而且它还被改成 async，
+   * 写成 `if (!confirm(...))` 也永远拦不住。统一走插件自己的 `dialog.confirm`，
+   * 它内部用的是已授权的 `plugin:dialog|message`。
+   */
+  async function askConfirm(message) {
+    try {
+      return await dialog.confirm(message);
+    } catch (err) {
+      // 弹窗不可用时按「取消」处理，绝不默默执行破坏性操作。
+      console.error("确认弹窗调用失败", err);
+      toast("确认弹窗不可用，已取消操作：" + err, "bad");
+      return false;
+    }
+  }
+
   async function doInitBaseline() {
     if (!state.gameDir) {
       toast("请先选择游戏目录", "bad");
       return;
     }
-    if (!confirm("以当前游戏数据重建基准？已备份的原始文件不会被覆盖。")) return;
+    if (!(await askConfirm("以当前游戏数据重建基准？已备份的原始文件不会被覆盖。"))) return;
     await doVerifyBaseline();
   }
 
   async function doRestore(id) {
-    if (!confirm("确定要还原这个备份吗？当前数据文件会被覆盖。")) return;
+    if (!(await askConfirm("确定要还原这个备份吗？当前数据文件会被覆盖。"))) return;
     try {
       const msg = await invoke("restore_backup", { gameDir: state.gameDir, id });
       toast(msg, "ok");
@@ -741,7 +763,7 @@
   }
 
   async function doRestoreAll() {
-    if (!confirm("确定要把全部数据文件还原成最初的原始版本吗？")) return;
+    if (!(await askConfirm("确定要把全部数据文件还原成最初的原始版本吗？"))) return;
     try {
       const msg = await invoke("restore_all", { gameDir: state.gameDir });
       toast(msg, "ok");

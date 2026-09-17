@@ -131,16 +131,17 @@ fn extract_spellbook(
             let mut fields = Vec::new();
             let pointer = format!("/data/{key}");
 
-            // 法力是唯一可批量的字段，直接在卡片上给输入框，省去逐条开弹窗。
+            // 法力是法术里唯一可批量的字段，直接在卡片上给输入框，省去逐条开弹窗。
             //
-            // 注意：6 个招牌法术（`spell_1`~`spell_6`）的法力段本来就是空的，
-            // 早先直接 `continue` 掉，导致这些法术在页面上完全没有法力调整项；
-            // 现在一律生成字段。原版为空时保留空字符串（而不是伪造 0），
-            // 这样只要用户没动它，整串重建就不会把空段写成 `0`。
+            // 注意：6 个招牌法术（`spell_1`~`spell_6`，即 `uSpell` 特性法术）的法力段
+            // 在原版里就是空的 —— 它们靠冷却而不是法力驱动，因此**不参与批量**
+            // （`batch = false`）：批量设为/乘/恢复原版都不会碰到它们，
+            // 前端也会据此不给这些卡片勾选框。输入框仍保留，需要强行指定时手填即可。
+            // 原版为空时存空字符串（而不是伪造 0），这样用户没动它就不会把空段写成 0。
             let mana = seg(SEG_MANA);
             let mana_empty = mana.is_empty();
             let mana_hint = if mana_empty {
-                "原版此段为空（不能通过商店获得）；填入数值后才会生效"
+                "特性法术：原版没有法力消耗，也不参与批量；需要强行指定时在此填入"
             } else {
                 "原版多为 1-3"
             };
@@ -156,7 +157,7 @@ fn extract_spellbook(
                 pointer.clone(),
                 mana_value,
                 "int",
-                true,
+                !mana_empty,
                 mana_hint,
                 &format!("seg:{SEG_MANA}"),
             );
@@ -259,6 +260,7 @@ fn extract_spellbook(
                 key: key.clone(),
                 name,
                 sub,
+                desc: String::new(),
                 tags: vec![element_tag],
                 fields,
                 raw: Some(raw),
@@ -386,6 +388,7 @@ fn extract_capybara(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOu
                 key: format!("c{col}r{row}"),
                 name,
                 sub: stat_key,
+                desc: String::new(),
                 tags: vec![cate.clone()],
                 fields,
                 raw: Some(cell),
@@ -455,6 +458,7 @@ fn extract_catalyst(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOu
         out.push(EntryOut {
             key: format!("r{row}"),
             name,
+            desc: String::new(),
             sub: ability,
             tags: vec![cell_str(root, row, 0)],
             fields,
@@ -558,6 +562,7 @@ fn extract_start_values(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<Ent
                 key: format!("h{hero_no}"),
                 name: hero_name(namer, hero_no),
                 sub: format!("角色 {hero_no}"),
+                desc: String::new(),
                 // 每个角色一张卡，不再需要「角色」筛选器，标签留空。
                 tags: Vec::new(),
                 fields,
@@ -629,6 +634,7 @@ fn extract_botanist(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOu
         out.push(EntryOut {
             key: format!("r{row}"),
             name: one_line(&name),
+            desc: String::new(),
             sub: tag,
             tags: Vec::new(),
             fields,
@@ -671,6 +677,7 @@ fn extract_arsenal(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut
         out.push(EntryOut {
             key: format!("r{row}"),
             name,
+            desc: String::new(),
             sub: format!("{h} / {w} / {p}"),
             tags: vec![format!("{}", h as i64)],
             fields,

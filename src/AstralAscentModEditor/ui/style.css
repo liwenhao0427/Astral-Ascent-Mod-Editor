@@ -432,6 +432,14 @@ html, body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 条目的人话说明（光环池的效果描述等）：要换行完整显示，不截断。 */
+.mod-desc {
+  color: var(--text-body);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: normal;
+  word-break: break-word;
+}
 .mod-summary {
   color: var(--text-body);
   font-size: 11px;

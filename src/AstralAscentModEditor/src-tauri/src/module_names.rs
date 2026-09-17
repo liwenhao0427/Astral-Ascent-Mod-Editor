@@ -298,6 +298,51 @@ impl<'a> Namer<'a> {
         }
     }
 
+    /// 把模板里形如 `{key}` 的引用替换成对应的本地化文本（最多递归 `depth` 层）。
+    ///
+    /// 只替换本地化里**确实存在**的键，其余（例如 `{aura_effectValue}` 这种由数据
+    /// 填的占位符）原样保留，方便调用方先填值再展开、或者直接忽略。
+    pub fn expand(&self, text: &str, depth: usize) -> String {
+        if depth == 0 || !text.contains('{') {
+            return text.to_string();
+        }
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(start) = rest.find('{') {
+            out.push_str(&rest[..start]);
+            let tail = &rest[start + 1..];
+            let Some(end) = tail.find('}') else {
+                out.push_str(&rest[start..]);
+                return out;
+            };
+            let key = &tail[..end];
+            match self.text(key).or_else(|| self.text_ci(key)) {
+                Some(value) => out.push_str(&self.expand(&value, depth - 1)),
+                None => {
+                    out.push('{');
+                    out.push_str(key);
+                    out.push('}');
+                }
+            }
+            rest = &tail[end + 1..];
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// 大小写不敏感的本地化查找，仅在精确匹配失败时兜底。
+    ///
+    /// 数据里存在 `{effect_fireshield}` 这种大小写与本地化键
+    /// （`effect_fireShield`）不一致的引用，精确查找会漏掉。
+    fn text_ci(&self, key: &str) -> Option<String> {
+        let lower = key.to_ascii_lowercase();
+        let real = self
+            .loca
+            .keys()
+            .find(|k| k.to_ascii_lowercase() == lower)?;
+        self.text(real)
+    }
+
     /// 单个片段的翻译：先查角色/NPC 本地化，再查内置词典。
     fn token(&self, raw: &str) -> Option<String> {
         let lower = raw.to_ascii_lowercase();
@@ -330,6 +375,51 @@ impl<'a> Namer<'a> {
         // 纯数字或短编号原样保留，避免出现无意义的中文。
         Some(raw.to_string())
     }
+}
+
+/// 光环效果的中文描述。
+///
+/// `array_relicsbook.json` 没有描述列，但每行有三组「语义标签 + 数值」
+/// （col0/1、col2/3、col4/5），标签在本地化里都有对应模板
+/// `auraEffect_<标签>`，模板里的 `{aura_effectValue}` 就是该组数值；
+/// 模板里还会嵌套 `{effect_fireShield}` 这类引用，需要再展开一次。
+/// 拼起来就是游戏内光环面板显示的那段说明，例如
+/// 「英雄受到攻击时，产生火盾，持续4秒；火盾命中时，有30%几率施加点燃」。
+///
+/// 416 行里 353 行能拼出描述（其余是 `upgradeAura` 之类的占位行），
+/// 拼不出来就返回空串，卡片上不显示这一行。
+pub fn aura_desc(namer: &Namer, root: &Value, row: usize) -> String {
+    // 三组「标签列 / 数值列」。
+    const PAIRS: [(usize, usize); 3] = [(0, 1), (2, 3), (4, 5)];
+
+    let mut parts: Vec<String> = Vec::new();
+    for (tag_col, val_col) in PAIRS {
+        let tag = crate::catalog::cell_text(root, row, tag_col);
+        let tag = tag.trim();
+        if tag.is_empty() {
+            continue;
+        }
+        let Some(template) = namer.text(&format!("auraEffect_{tag}")) else {
+            continue;
+        };
+        // 先展开嵌套引用，再填数值：有些模板是「间接引用」
+        // （如 `onSpellRefresh_restoreMana¬` → `{auraEffect_onSpellRefresh_restoreMana}`），
+        // 真正的 `{aura_effectValue}` 在被引用的那条文本里，顺序反了就填不上。
+        let template = namer.expand(&template, 3);
+        let mut value = crate::catalog::cell_text(root, row, val_col);
+        value = value.trim().to_string();
+        // 模板里占位符后面已经带了单位（`{aura_effectValue}%`），
+        // 而数据里的值有时写成 `30%`，直接替换会变成 `30%%`。
+        if template.contains("{aura_effectValue}%") {
+            value = value.trim_end_matches('%').trim().to_string();
+        }
+        let filled = template.replace("{aura_effectValue}", &value);
+        let text = one_line(&filled.replace("%%", "%"));
+        if !text.is_empty() {
+            parts.push(text);
+        }
+    }
+    parts.join("；")
 }
 
 /// 去掉换行与多余空白，用于卡片标题。

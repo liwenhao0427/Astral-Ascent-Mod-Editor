@@ -21,7 +21,7 @@
 - 已删除：`src/AstralAscentModLoader`、`third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides`、游戏根目录的 `version.dll`。
 - 保留的日志开关能力：若日后仍需引擎调试台，可在启动游戏前设置环境变量 `CHOWDREN_SHOW_DEBUGGER=1`（编辑器不再代设）。
 
-### 2. 磁石战士 Mod 编辑器 v1.0.0（局外数据 Mod 编辑器）
+### 2. 磁石战士 Mod 编辑器 v1.1.0（局外数据 Mod 编辑器）
 
 - 位置：`src/AstralAscentModEditor/`（Tauri 应用，客户侧零安装）。直接改写游戏根目录的 Construct 数据文件，写入前自动备份、可一键还原。
 - v0.5.0 起界面按 `docs/编辑器UI原型.html` 重构：原来的「功能模组 + 单项修改」两页合并为若干**数据 Mod 页面**；
@@ -48,14 +48,20 @@
     点「编辑」在弹窗里可以看到并逐条调整该法术的全部自定义属性 —— 参数 A / B、元素亲和、
     可出等级区间，以及**关联命中行的基础伤害**（跨 `array_hithandler.json` 写入），这些都不支持批量。
     法术名统一取官方本地化 `skill_name_<数字 ID>`（v1.0.0 修复：此前误拼成 `skill_name_spell_57`，
-    界面上只剩「法术 · 57」这类编号）；6 个招牌法术原版法力段为空，v1.0.0 起也一律给出法力输入框
-    （原版显示为空，填入数值才会写进字符串，不填不会把空段写成 0）。
+    界面上只剩「法术 · 57」这类编号）；6 个招牌法术（`spell_1`~`spell_6`，即 `uSpell` 特性法术，
+    原版法力段为空、靠冷却驱动）在 v1.1.0 起**不参与批量选择**——卡片上不给勾选框，
+    全选 / 反选也不会带上它们，避免批量设值时被顺手改掉；它们的法力输入框仍保留，
+    需要强行指定时手填即可。
   - **植物商人**：花园 Zim-Zim 的 15 项永久升级。每项的**各档价格**（原版是一串用 `*` 连接的
     价格序列）被拆成**独立的输入框**逐档编辑，提交时再拼回整串写回同一格，档数与原版保持一致；
     「每档效果值」与「原版备注」在「编辑」弹窗里。**不支持批量**，但右上角提供快捷按钮
     「统一设置所有价格」，可把所有选项的每一档价格一次性设成同一个固定值。
   - **光环池**：`array_relicsbook.json` 的 416 个光环单独一个 tab，可改出现权重（0 = 从池中移除）
-    与档位，支持批量统一权重 / 按倍率缩放。
+    与档位，支持批量统一权重 / 按倍率缩放。v1.1.0 起每张卡片额外显示**游戏内的中文效果描述**：
+    数据表本身没有描述列，但每行的三组「语义标签 + 数值」在本地化里都有对应模板
+    `auraEffect_<标签>`，把模板展开、把 `{aura_effectValue}` 换成该组数值再拼起来即可
+    （例如「烈火报应II」= 英雄受到攻击时，产生火盾，持续4秒；火盾命中时，有30%几率施加点燃）。
+    416 个光环里 353 个能拼出描述。描述也参与搜索，所以可以直接搜效果词（「点燃」「余烬」「护盾」）。
   - **概率（v1.0.0 新增）**：按稀有度调配出现概率，数据都在 `dictionary_globalvalues.json`。
     **光环稀有度概率**与**附魔稀有度概率**各一张卡：每个世界一行，四个输入框依次是
     `普通 / 英雄 / 神话 / 星体`，对应游戏官方的 `aura_tierLootChance_wN` / `gambit_tierLootChance_wN`
@@ -101,6 +107,43 @@
 ## 更新记录
 
 ### 2026-09-17
+
+- **编辑器 v1.1.0：修 4 个问题（概率页空白 / 还原确认报错 / 特性法术误入批量）+ 光环池显示中文效果描述**
+  - **① 「概率」页整页空白**：`ui/index.html` 里漏写了 `<script src="chance.js"></script>`，
+    页面容器在、脚本没加载，`PAGES["chance"]` 从未注册，点导航就什么都不发生。
+    补上标签；同时在构建脚本里加了**前端资源自检**（`ui/` 下每个 `.js` 都必须在 `index.html` 里被引用，
+    反向也检查引用的文件是否存在），不通过直接中止构建 —— 这类漏标签不会报错、只会静默空白，必须靠自检拦住。
+    另外 `chance.js` / `other.js` 的 `mount()` 现在会先 `await MSTATE.loadInfos()`，
+    并在「上次构建时模块清单还没就绪」的情况下自动重建，页面不再依赖用户先点过「校验」。
+  - **② 还原时弹「Command plugin:dialog|confirm not allowed by ACL」**：dialog 插件的 init 脚本会把
+    `window.confirm` 改写成调用 `plugin:dialog|confirm`，而 tauri-plugin-dialog 2.x 的权限表里
+    `dialog:default` 只放开 `message` / `save` / `open`，`allow-confirm` 已废弃并改成 `message` 的别名 ——
+    也就是说这个命令在当前版本**根本无法授权**；而且改写后的 `confirm` 是 async，
+    `if (!confirm(...))` 永远为真、根本拦不住。已改为统一走插件自身的 `dialog.confirm()`
+    （内部用已授权的 `plugin:dialog|message`），并包一层 `askConfirm()`：
+    弹窗不可用时按「取消」处理，绝不默默执行破坏性操作。涉及初始化基准、还原单个备份、还原全部三处。
+  - **③ 法术调整：前 6 个特性法术不参与批量**：`spell_1`~`spell_6` 是 `uSpell` 特性法术，
+    靠冷却驱动、原版没有法力消耗。它们的法力字段改为 `batch = false`，
+    前端据此不再给这些卡片渲染勾选框（全选 / 反选也会跳过），避免批量设值时被顺手改掉；
+    法力输入框保留，需要强行指定时手填即可。同时把「条目没有可批量字段就不参与批量选择」
+    做成通用规则，任何模块都适用。
+  - **④ 光环池显示具体中文描述**：`array_relicsbook.json` 没有描述列，但每行的三组
+    「语义标签 + 数值」在本地化里都有模板 `auraEffect_<标签>`，模板里的 `{aura_effectValue}`
+    就是该组数值；模板还会嵌套 `{effect_fireShield}` 这类引用（个别引用的大小写与本地化键不一致，
+    需要大小写不敏感兜底），并且存在「模板间接引用另一条模板」的情况，
+    所以必须**先展开嵌套引用、再填数值**。416 个光环里 353 个能拼出描述，
+    少数模板引用了游戏里不存在的键（如 `{playerLife_high_value}`）会保留花括号。
+    描述参与搜索，可直接搜「点燃」「余烬」「护盾」这类效果词。
+  - 后端：`modules.rs` 的 `EntryOut` 增加 `desc` 字段（`extract_rows` 里按模块 id 分派，
+    只有 `auras` 填值）；`module_names.rs` 新增 `Namer::expand()`（递归展开 `{key}` 引用）、
+    `Namer::text_ci()`（大小写不敏感兜底）与 `aura_desc()`；
+    `catalog.rs` 把数字兼容的 `cell_text()` 提上来（原先散在 `modules.rs` 里），两处共用。
+  - 前端：`moduleview.js` 的卡片新增 `selectable` 判定与 `.mod-desc` 渲染；
+    `style.css` 新增 `.mod-desc`（换行完整显示，不截断）。
+  - 测试：新增 `aura_descriptions_are_composed`（描述覆盖率、占位符与 `%%` 残留上限、
+    抽查「烈火报应II」必须含「火盾 / 点燃 / 30%」）与 `chance_modules_are_routed_to_chance_page`
+    （`list_modules` 必须把 4 个概率模块归入 `chance` 且条目数非 0，否则页面会空白）；
+    `spell_names_are_localized` 补充「特性法术不得有可批量字段」的断言。共 25 个测试全通过。
 
 - **编辑器 v1.0.0：修复 v0.9.0 反馈的 5 个问题 + 新增「概率」页**
   - **① 「其他」页卡片只能展开、不能收起**：`ui/style.css` 的 `.mv-body { display: block }` 是作者样式，

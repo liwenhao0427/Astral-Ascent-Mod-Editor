@@ -423,6 +423,10 @@
       const edit = M.editOf(mid, entry.key);
       const card = el("div", "mod-card" + (M.entryDirty(mid, entry.key) ? " on" : ""));
       card.dataset.key = entry.key;
+      // 只有「模块支持批量」且「该条目本身有可批量字段」的卡片才能勾选。
+      // 例如法术调整里的 6 个特性法术（招牌法术）没有法力消耗，不该被批量改到。
+      const selectable = data().info.batch && entry.fields.some((f) => f.batch);
+      card.dataset.selectable = selectable ? "1" : "0";
       const head = el("div", "mod-head");
       if (data().info.batch) {
         const pick = el("label", "mod-pick");
@@ -431,7 +435,11 @@
         // 必须有 pick 类：全选 / 反选 / 清空要靠 `.pick` 找回卡片上的勾选框
         // 才能同步视觉状态（旧附魔页同样用 .pick）。
         cb.className = "pick";
-        cb.checked = M.selOf(mid).has(entry.key);
+        cb.checked = selectable && M.selOf(mid).has(entry.key);
+        if (!selectable) {
+          cb.disabled = true;
+          cb.title = "该条目没有可批量修改的字段，不参与批量选择";
+        }
         cb.addEventListener("change", () => {
           const set = M.selOf(mid);
           if (cb.checked) set.add(entry.key);
@@ -453,6 +461,14 @@
         const sub = el("div", "mod-sub mono");
         sub.textContent = entry.sub;
         card.appendChild(sub);
+      }
+
+      // 后端给出的人话说明（目前只有光环池：把语义标签拼成游戏内的效果描述），
+      // 搜索框按 card.textContent 过滤，所以这段描述也能被搜到。
+      if (entry.desc) {
+        const desc = el("div", "mod-desc");
+        desc.textContent = entry.desc;
+        card.appendChild(desc);
       }
 
       const inlineFields = entry.fields.filter((f) => f.inline);
@@ -479,6 +495,11 @@
       return [...view.root.querySelectorAll(".mod-card")].filter(
         (c) => c.style.display !== "none"
       );
+    }
+
+    /** 当前可见、且确实有可批量字段的卡片（全选 / 反选 / 清空只作用于这些）。 */
+    function selectableCards() {
+      return visibleCards().filter((c) => c.dataset.selectable !== "0");
     }
 
     function applyFilter() {
@@ -510,13 +531,18 @@
       const m = data();
       if (!m || !view.root) return;
       const set = M.selOf(mid);
-      // 先把卡片上的勾选框同步成选择集的真实状态：全选 / 反选 / 清空 / 筛选
+      // 选择集里可能残留不可批量条目的 key（例如恢复上次会话保存的界面状态），先清掉。
+      for (const key of [...set]) {
+        const entry = M.entryOf(mid, key);
+        if (!entry || !entry.fields.some((f) => f.batch)) set.delete(key);
+      }
+      // 再把卡片上的勾选框同步成选择集的真实状态：全选 / 反选 / 清空 / 筛选
       // 都会改集合而不直接动 DOM，只更新计数会让用户以为没生效。
       view.root.querySelectorAll(".mod-card").forEach((card) => {
         const cb = card.querySelector(".pick");
-        if (cb) cb.checked = set.has(card.dataset.key);
+        if (cb && !cb.disabled) cb.checked = set.has(card.dataset.key);
       });
-      const vis = visibleCards().map((c) => c.dataset.key);
+      const vis = selectableCards().map((c) => c.dataset.key);
       const selCount = view.root.querySelector(".mv-selcount");
       if (selCount) selCount.textContent = "已选 " + set.size + " 项";
       const all = view.root.querySelector(".mv-checkall");
@@ -670,7 +696,7 @@
 
       bar.querySelector(".mv-checkall").addEventListener("change", (e) => {
         const set = M.selOf(mid);
-        for (const card of visibleCards()) {
+        for (const card of selectableCards()) {
           if (e.target.checked) set.add(card.dataset.key);
           else set.delete(card.dataset.key);
         }
@@ -678,7 +704,7 @@
       });
       bar.querySelector(".mv-invert").addEventListener("click", () => {
         const set = M.selOf(mid);
-        for (const card of visibleCards()) {
+        for (const card of selectableCards()) {
           const k = card.dataset.key;
           if (set.has(k)) set.delete(k);
           else set.add(k);
