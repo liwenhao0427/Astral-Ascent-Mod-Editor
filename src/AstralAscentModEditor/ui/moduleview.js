@@ -500,45 +500,82 @@
       return card;
     }
 
-    function visibleCards() {
-      if (!view.root) return [];
-      return [...view.root.querySelectorAll(".mod-card")].filter(
-        (c) => c.style.display !== "none"
-      );
+    /**
+     * 条目的搜索文本（小写，首次访问时算好挂在 entry 上）。
+     *
+     * 只含**静态内容**：名称 / 副标题 / 说明 / 字段标签与分组 / 原版值。
+     * 特意不含「当前编辑值」—— 一是编辑值每敲一下都变，缓存就失效了；二是
+     * 「按刚输入的数字搜到这条」本来就不是用户想要的搜索语义。
+     */
+    function entryText(entry) {
+      if (entry._searchText !== undefined) return entry._searchText;
+      const parts = [entry.name, entry.sub || "", entry.desc || ""];
+      for (const f of entry.fields) {
+        parts.push(f.label);
+        if (f.group) parts.push(f.group);
+        if (f.original !== null && f.original !== undefined && f.original !== "") {
+          parts.push(String(f.original));
+        }
+      }
+      entry._searchText = parts.join(" ").toLowerCase();
+      return entry._searchText;
     }
 
-    /** 当前可见、且确实有可批量字段的卡片（全选 / 反选 / 清空只作用于这些）。 */
-    function selectableCards() {
-      return visibleCards().filter((c) => c.dataset.selectable !== "0");
+    /**
+     * 条目是否通过当前的搜索 / 筛选 / 只看已修改。
+     *
+     * **纯数据判断**，不看卡片有没有渲染出来 —— 网格默认只渲染一页，靠
+     * `card.textContent` 判断的话，没渲染的条目就永远算「不可见」，
+     * 「全选」也就选不到它们。
+     */
+    function entryVisible(entry) {
+      const m = data();
+      if (!m) return false;
+      const q = view.q.trim().toLowerCase();
+      if (q && !entryText(entry).includes(q)) return false;
+      for (let i = 0; i < m.filters.length; i++) {
+        const want = view.filters[m.filters[i].id];
+        if (!want) continue;
+        if ((entry.tags[i] || "") !== want) return false;
+      }
+      if (view.only && !M.entryDirty(mid, entry.key)) return false;
+      return true;
     }
 
-    /** 应用搜索 / 筛选，返回「可见（未被隐藏）的卡片数」。 */
+    /**
+     * 当前可见、且确实有可批量字段的条目（全选 / 反选 / 全选态只作用于这些）。
+     *
+     * 遍历的是**模块的全部条目**而不是 DOM 里的卡片：网格默认只渲染
+     * PAGE_SIZE 条，其余要点「显示更多」才出现。若按已渲染卡片来选，
+     * 「全选」就只选中当前这一页，未加载的部分永远漏掉。
+     */
+    function selectableEntries() {
+      const m = data();
+      if (!m || !m.info.batch) return [];
+      return m.entries.filter((e) => e.fields.some((f) => f.batch) && entryVisible(e));
+    }
+
+    /** 当前可见条目的数量（含尚未渲染的），用于判断要不要继续放宽渲染上限。 */
+    function visibleEntryCount() {
+      const m = data();
+      if (!m) return 0;
+      let n = 0;
+      for (const e of m.entries) if (entryVisible(e)) n++;
+      return n;
+    }
+
+    /** 把可见性同步到已渲染卡片的 display 上（判定本身在 entryVisible）。 */
     function applyFilter() {
       const m = data();
-      if (!m || !view.root) return 0;
-      const q = view.q.trim().toLowerCase();
-      let count = 0;
+      if (!m || !view.root) return;
+      // 卡片与条目按 key 配对：条目上千时逐个 find 是 O(n²)，这里先建一次索引。
+      const byKey = new Map(m.entries.map((e) => [e.key, e]));
       for (const card of view.root.querySelectorAll(".mod-card")) {
-        const entry = m.entries.find((e) => e.key === card.dataset.key);
+        const entry = byKey.get(card.dataset.key);
         if (!entry) continue;
-        let ok = !q || (card.textContent || "").toLowerCase().includes(q);
-        if (ok) {
-          for (const f of m.filters) {
-            const want = view.filters[f.id];
-            if (!want) continue;
-            const idx = m.filters.indexOf(f);
-            if ((entry.tags[idx] || "") !== want) {
-              ok = false;
-              break;
-            }
-          }
-        }
-        if (ok && view.only) ok = M.entryDirty(mid, entry.key);
-        card.style.display = ok ? "" : "none";
-        if (ok) count++;
+        card.style.display = entryVisible(entry) ? "" : "none";
       }
       updateSel();
-      return count;
     }
 
     function updateSel() {
@@ -556,7 +593,7 @@
         const cb = card.querySelector(".pick");
         if (cb && !cb.disabled) cb.checked = set.has(card.dataset.key);
       });
-      const vis = selectableCards().map((c) => c.dataset.key);
+      const vis = selectableEntries().map((e) => e.key);
       const selCount = view.root.querySelector(".mv-selcount");
       if (selCount) selCount.textContent = "已选 " + set.size + " 项";
       const all = view.root.querySelector(".mv-checkall");
@@ -590,10 +627,11 @@
       };
       let limit = Math.min(view.shown, m.entries.length);
       build(0, limit);
+      // 匹配总数在循环外只算一次：判定是纯数据遍历，放进循环会白跑几十遍。
+      const matched = visibleEntryCount();
       // 每轮加一页，最多 40 轮（≈4800 条），防止病态数据把界面拖死。
       for (let guard = 0; guard < 40; guard++) {
-        const vis = applyFilter();
-        if (vis >= PAGE_SIZE || limit >= m.entries.length) break;
+        if (matched >= PAGE_SIZE || limit >= m.entries.length) break;
         const next = Math.min(m.entries.length, limit + PAGE_SIZE);
         build(limit, next);
         limit = next;
@@ -649,13 +687,22 @@
       const all = [...tiers.entries()]
         .filter(([, t]) => t.count > 1)
         .map(([suffix, t]) => ({ id: "all:" + suffix, label: "全部档位 · " + t.label }));
+      // 概率表（chance_aura / chance_gambit）的四个档位字段叫 tier1..tier4，没有
+      // `tN_` 前缀，走不到上面的合成规则 —— 于是批量下拉里只有「普通」一项，
+      // 点「恢复原版」看起来只恢复了第一个值。这里补一个「全部档位」选项并放在
+      // 最前（即默认选中），让设为 / 乘 / 恢复原版一次作用到整条 `普通;英雄;神话;星体`。
+      if (m.rebuild === "tierChance" && seen.some((x) => /^tier\d+$/.test(x.id))) {
+        all.unshift({ id: "all:tier", label: "全部档位 · 四档概率" });
+      }
       return all.concat(seen);
     }
 
-    /** `t3_reward` 这类多档字段是否命中 `all:reward` 合成选项。 */
+    /** `t3_reward` / `tier2` 这类档位字段是否命中 `all:<后缀>` 合成选项。 */
     function tierMatches(fieldId, suffix) {
       const mm = /^t\d+_(.+)$/.exec(fieldId);
-      return !!mm && mm[1] === suffix;
+      if (mm) return mm[1] === suffix;
+      // 概率表的档位字段（tier1..tier4）没有 `tN_` 前缀，单独认一个 `all:tier`。
+      return suffix === "tier" && /^tier\d+$/.test(fieldId);
     }
 
     function bulkApply(mode) {
@@ -671,6 +718,9 @@
       // `all:<后缀>` 是合成的「全部档位」选项，展开成该条目所有同后缀档位字段。
       const allSuffix = fieldId.startsWith("all:") ? fieldId.slice(4) : "";
       let count = 0;
+      // 法力消耗的下限是 1（引擎按离散键查表），填 0 的法术在游戏里会加载不出来。
+      // 用户要求**不拦截**，所以照常写入，只把风险在写入后说清楚。
+      let manaZero = 0;
       for (const key of M.selOf(mid)) {
         const entry = M.entryOf(mid, key);
         if (!entry) continue;
@@ -683,6 +733,7 @@
             M.setEdit(mid, key, f.id, null);
           } else if (mode === "set") {
             M.setEdit(mid, key, f.id, factor);
+            if (factor === 0 && m.rebuild === "spellbook" && f.id === "mana") manaZero++;
           } else {
             const base = M.num(M.eff(entry, f, M.editOf(mid, key)));
             if (base === null) continue;
@@ -698,6 +749,16 @@
       }
       renderGrid();
       E.updateDirty();
+      if (manaZero) {
+        // 写进去了，但把后果说清楚：这比默默拦住更有用 —— 用户可能就是想拿 0 试试。
+        E.toast(
+          "已把 " + manaZero + " 个法术的法力消耗设为 0。注意：法力下限是 1，" +
+            "填 0 的法术在游戏里会加载不出来（表现为该法术消失），建议改成 1。",
+          "bad",
+          8000
+        );
+        return;
+      }
       E.toast((mode === "reset" ? "已恢复原版 " : "已处理 ") + count + " 项");
     }
 
@@ -728,18 +789,18 @@
 
       bar.querySelector(".mv-checkall").addEventListener("change", (e) => {
         const set = M.selOf(mid);
-        for (const card of selectableCards()) {
-          if (e.target.checked) set.add(card.dataset.key);
-          else set.delete(card.dataset.key);
+        // 作用于**全部**符合当前搜索 / 筛选的条目，包括还没渲染出来的那些。
+        for (const entry of selectableEntries()) {
+          if (e.target.checked) set.add(entry.key);
+          else set.delete(entry.key);
         }
         updateSel();
       });
       bar.querySelector(".mv-invert").addEventListener("click", () => {
         const set = M.selOf(mid);
-        for (const card of selectableCards()) {
-          const k = card.dataset.key;
-          if (set.has(k)) set.delete(k);
-          else set.add(k);
+        for (const entry of selectableEntries()) {
+          if (set.has(entry.key)) set.delete(entry.key);
+          else set.add(entry.key);
         }
         updateSel();
       });

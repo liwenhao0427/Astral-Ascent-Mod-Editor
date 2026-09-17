@@ -894,6 +894,7 @@ const HOMES: &[(&str, &str)] = &[
     ("global_values", "config"),
     ("capybara", "config"),
     ("spells", "spells"),
+    ("arsenal", "weapons"),
     ("botanist", "botanist"),
     ("auras", "auras"),
     ("chance_aura", "chance"),

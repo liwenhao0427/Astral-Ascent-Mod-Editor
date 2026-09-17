@@ -39,6 +39,11 @@ pub struct WeaponEntry {
     pub h: i64,
     pub w: i64,
     pub p: i64,
+    /// `array_arsenal.json` 里的行号（1 起）。
+    ///
+    /// 武器被动页已改成通用的模块视图，条目 key 是 `r<row>`；保留行号是为了把
+    /// 旧版「武器解锁」页留下的 `h_w_p` 勾选迁移过去，不至于被静默丢掉。
+    pub row: usize,
     pub name: String,
     /// 所属角色的游戏内中文名（艾拉 / 基兰 / …），前端据此显示与筛选。
     pub hero: String,
@@ -387,6 +392,7 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
             h: h as i64,
             w: w as i64,
             p: p as i64,
+            row,
             name,
             hero,
             unlock: cell_num(&arsenal, row, 6).unwrap_or(0.0),

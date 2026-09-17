@@ -69,12 +69,13 @@
   }
 
   let toastTimer = null;
-  function toast(text, kind) {
+  /** 浮层提示。`ms` 可加长显示时间 —— 较长的风险说明（如「法力填 0 会加载不出来」）需要更多阅读时间。 */
+  function toast(text, kind, ms) {
     const el = $("toast");
     el.textContent = text;
     el.className = "toast show" + (kind ? " " + kind : "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (el.className = "toast"), 3600);
+    toastTimer = setTimeout(() => (el.className = "toast"), ms || 3600);
   }
 
   // 结果弹窗：应用/启动这类关键操作必须给出明确反馈（成功或失败都可见）。

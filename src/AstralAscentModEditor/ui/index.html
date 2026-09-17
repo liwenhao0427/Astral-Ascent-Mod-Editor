@@ -31,7 +31,7 @@
     <nav class="sidenav">
       <button class="nav-item active" data-view="config">初始配置</button>
       <button class="nav-item" data-view="toggles">快速开关</button>
-      <button class="nav-item" data-view="weapons">武器解锁</button>
+      <button class="nav-item" data-view="weapons">武器被动</button>
       <button class="nav-item" data-view="spells">法术调整</button>
       <button class="nav-item" data-view="rooms">房间管理</button>
       <button class="nav-item" data-view="enchants">附魔编辑</button>
@@ -44,7 +44,7 @@
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v1.2.3</div>
+       <div class="nav-note">v1.2.4</div>
     </nav>
 
     <main class="content">
@@ -92,23 +92,9 @@
         </div>
       </section>
 
-      <!-- ════════ 武器解锁 ════════ -->
+      <!-- ════════ 武器被动（内容由 weapons.js 渲染：array_arsenal.json 的 66 行，复用 moduleview） ════════ -->
       <section class="view" id="view-weapons">
-        <div class="card">
-          <div class="card-head"><h2>武器解锁 <span class="module-file mono">array_arsenal.json</span></h2><button class="btn sm ghost module-diff-button" data-file="array_arsenal.json">查看差异</button></div>
-          <p class="hint">
-            <b>用法：</b>打开开关 = 该武器被动的解锁门槛改为 1（开局即可解锁）；关闭 = 恢复原版门槛。改动需点底部「应用修改」后重开游戏生效。
-            每条显示所属角色，可按角色筛选或搜索被动名。
-          </p>
-          <div class="toolbar">
-            <input class="search-input" id="weaponSearch" placeholder="搜索：被动名 / 角色（如 临别馈赠、艾拉）…">
-            <select class="select" id="weaponFilterHero"><option value="">角色：全部</option></select>
-            <span class="counter" id="weaponCounter"></span>
-            <button class="btn sm ghost" id="weaponUnlockAll">全部解锁</button>
-            <button class="btn sm ghost" id="weaponResetAll">全部还原</button>
-          </div>
-          <div class="form-grid" id="weaponGrid"></div>
-        </div>
+        <div id="weaponHost"></div>
       </section>
 
       <!-- ════════ 法术调整（内容由 spells.js 渲染：法力快捷输入 + 详细属性） ════════ -->
@@ -247,14 +233,14 @@
             本工具直接修改游戏根目录下的 Construct 数据文件（c2array / c2dictionary），
             改动会在下次启动游戏时生效；写入前自动备份，可一键还原。<br />
             页面说明：<b>初始配置</b>是开局数值（常用数值 / 角色起始法术与光环 / 等级曲线 / 全局数值 /
-            太阳碎片奖励）；<b>快速开关</b>是社区 Mod 的整体功能；<b>武器解锁 / 法术调整 / 房间管理 /
+            太阳碎片奖励）；<b>快速开关</b>是社区 Mod 的整体功能；<b>武器被动 / 法术调整 / 房间管理 /
             附魔编辑 / 出门催化 / 植物商人</b>把社区 Mod 的改动拆成可自由组合的条目；
             <b>光环池</b>是 416 个光环的出现权重与档位；<b>概率</b>按稀有度调配光环 / 附魔的出现百分比，
             并给出法术的等级区间与出现概率；<b>其他</b>收纳剩下的数据表，
             每个一张卡片，点开即可编辑（这些表没有官方说明，改动前建议先备份）。<br />
             所有改动统一由底部「应用修改」写入，取消编辑的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v1.2.3。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v1.2.4。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>
@@ -401,6 +387,7 @@
 <script src="spells.js"></script>
 <script src="botanist.js"></script>
 <script src="auras.js"></script>
+<script src="weapons.js"></script>
 <script src="chance.js"></script>
 <script src="other.js"></script>
 </body>

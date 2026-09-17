@@ -1,5 +1,8 @@
-// 磁石战士 Mod 编辑器 —— 数据 Mod 七个页面（快速开关 / 武器解锁 / 法术调整 /
+// 磁石战士 Mod 编辑器 —— 数据 Mod 六个页面（快速开关 / 法术调整 /
 // 房间管理 / 附魔编辑 / 出门催化 / 植物商人）。
+//
+// 「武器被动」页已改由 ui/weapons.js 走通用模块视图，本文件只保留它的社区预设
+// 补丁通路与旧勾选迁移（见 migrateLegacyWeapons）。
 // 依赖 app.js 暴露的 window.EDITOR；条目列表来自后端 list_catalog（实时读取原始数据）。
 (function () {
   "use strict";
@@ -53,7 +56,8 @@
   const COMMUNITY_PRESETS = [
     { id: "arsenal_unlock1", tab: "weapons", name: "武器解锁条件全为 1",
       desc: "把全部 66 项武器被动的解锁门槛压到 1（48 处实际改动）。",
-       conflicts: "与本页手动勾选的单项作用相同；同时启用时以预设值为准。只想解锁部分武器，请用单项开关。" },
+       conflicts: "与本页手动改的解锁阈值重叠；同时启用时以预设值为准。只想解锁部分武器，" +
+         "请用本页的批量「设为」；想顺带改价格，也在本页逐条编辑。" },
     { id: "spellbook_cheap_flame_rain", tab: "spells", name: "一费火焰雨",
       desc: "火焰雨（spell_57）的法力消耗改为 1。",
        conflicts: "与「法术调整」页对火焰雨（57）的手动法力值重叠；同时启用时以预设值为准。" },
@@ -107,9 +111,10 @@
   };
 
   // ── 页面状态 ──────────────────────────────────────────
+  // 武器被动（array_arsenal.json）不在这个 page 里 —— 它由 weapons.js 走
+  // 模块编辑（MSTATE）写入，这里不再保留任何武器勾选状态。
   const page = {
     toggles: { rank: false, happy: false, sword: false, circle: true, venom: null },
-    weapons: new Set(),   // "h_w_p"
     rooms: new Map(),     // room id -> weight
     enchants: new Map(),  // row -> {trigger, cond, effect, value}
     cats: new Set(),      // ability
@@ -120,7 +125,16 @@
   let catalog = null;
   const presets = {};   // 预设补丁缓存（快速开关用）
 
-  const keyOf = (w) => `${w.h}_${w.w}_${w.p}`;
+  /**
+   * 旧版「武器解锁」页留下的勾选（`h_w_p` 三元组）。
+   *
+   * 那一页已经换成通用的模块视图（ui/weapons.js），这里只在启动时暂存旧状态，
+   * 等 catalog 就绪后由 migrateLegacyWeapons 迁成 arsenal 模块的 unlock 编辑。
+   * 不能直接丢弃：`array_arsenal.json` 一旦「没有任何编辑指向」，下次
+   * 「应用修改」就会被 resetFiles 静默还原成原版，用户的解锁会凭空消失。
+   */
+  const legacyWeapons = new Set();
+
   const encTitle = (e) => {
     const q = QUALITY[e.tier] || (e.tier ? "T" + e.tier : "");
     const el = ELEM[e.element] ?? e.element ?? "";
@@ -212,29 +226,6 @@
     return node;
   }
 
-  // 紧凑表单项：[开关] 名称（+副文本）；点击开关区域由 label 原生处理，避免二次触发。
-  function buildSwitchItem(name, sub, checked, onChange) {
-    const item = el("div", "fi" + (checked ? " on" : ""));
-    item.innerHTML =
-      `<span><label class="switch"><input type="checkbox"><i></i></label></span>` +
-      `<div class="fi-main"><div class="fi-name"></div>` +
-      (sub ? `<div class="fi-sub"></div>` : "") +
-      `</div>`;
-    item.querySelector(".fi-name").textContent = name;
-    if (sub) item.querySelector(".fi-sub").textContent = sub;
-    const cb = item.querySelector("input");
-    cb.checked = !!checked;
-    cb.addEventListener("change", () => {
-      item.classList.toggle("on", cb.checked);
-      onChange(cb.checked);
-    });
-    item.addEventListener("click", (e) => {
-      if (e.target.closest("label.switch") || e.target.closest("input")) return;
-      cb.click();
-    });
-    return { item, cb };
-  }
-
   // ── 1. 快速开关 ───────────────────────────────────────
   function initToggles() {
     const bind = (id, key) => {
@@ -271,72 +262,35 @@
     $("tgVenom").value = page.toggles.venom ?? (catalog.venom ? catalog.venom.min : 4);
   }
 
-  // ── 2. 武器解锁 ───────────────────────────────────────
-  function buildWeapons() {
-    const grid = $("weaponGrid");
-    grid.innerHTML = "";
-    if (!catalog) return;
+  // ── 2. 武器被动 ───────────────────────────────────────
+  // 本页已改由 ui/weapons.js 用通用模块视图（arsenal 模块）渲染：解锁阈值与价格
+  // 都能批量改、能按角色筛选。这里不再保留手写实现，只留社区预设补丁走的老路径
+  // （后端 catalog_edit.rs 的 apply_weapons 仍然认识 edits.weapons，故 edits()
+  // 继续回传一个空数组，保持载荷结构不变）。
+
+  /**
+   * 把旧版「武器解锁」页的勾选迁移成 arsenal 模块的 `unlock = 1` 编辑。
+   *
+   * 需要 catalog 就绪（要用到每行的行号），所以由 setCatalog 调用。
+   * 迁移只写界面编辑状态，仍然要用户点「应用修改」才落盘 —— 不做静默写盘。
+   */
+  function migrateLegacyWeapons() {
+    if (!catalog || !legacyWeapons.size || !window.MSTATE) return;
+    let n = 0;
     for (const w of catalog.weapons) {
-      const key = keyOf(w);
-      // 所属角色（游戏内中文名，后端从 `heroes_<slug>` 取）显示在副标题上，
-      // 也写进 dataset 供角色筛选使用。
-      const hero = w.hero || `角色${w.h}`;
-      const { item, cb } = buildSwitchItem(
-        w.name,
-        `${hero} · 武器 ${w.w} · 被动 ${w.p}`,
-        page.weapons.has(key),
-        (on) => {
-          if (on) page.weapons.add(key);
-          else page.weapons.delete(key);
-          E.updateDirty();
-        }
-      );
-      item.dataset.key = key;
-      item.dataset.hero = hero;
-      grid.appendChild(item);
+      if (!legacyWeapons.has(`${w.h}_${w.w}_${w.p}`)) continue;
+      window.MSTATE.setEdit("arsenal", `r${w.row}`, "unlock", 1);
+      n++;
     }
-    fillWeaponHeroes();
-    $("weaponCounter").textContent = `已解锁 ${page.weapons.size} / ${catalog.weapons.length}`;
-  }
-
-  /** 角色筛选下拉：按目录里实际出现过的角色去重填充，尽量保留当前选中值。 */
-  function fillWeaponHeroes() {
-    const sel = $("weaponFilterHero");
-    if (!sel || !catalog) return;
-    const current = sel.value;
-    const heroes = [...new Set(catalog.weapons.map((w) => w.hero || `角色${w.h}`))];
-    sel.innerHTML =
-      '<option value="">角色：全部</option>' +
-      heroes.map((h) => `<option value="${h}">${h}</option>`).join("");
-    if (heroes.includes(current)) sel.value = current;
-  }
-
-  function weaponFilter() {
-    const q = $("weaponSearch").value.trim().toLowerCase();
-    const hero = $("weaponFilterHero") ? $("weaponFilterHero").value : "";
-    document.querySelectorAll("#weaponGrid .fi").forEach((it) => {
-      const okQ = !q || it.textContent.toLowerCase().includes(q);
-      const okH = !hero || it.dataset.hero === hero;
-      it.style.display = okQ && okH ? "" : "none";
-    });
-  }
-
-  function initWeapons() {
-    $("weaponSearch").addEventListener("input", weaponFilter);
-    $("weaponFilterHero").addEventListener("change", weaponFilter);
-    $("weaponUnlockAll").addEventListener("click", () => {
-      if (!catalog) return;
-      catalog.weapons.forEach((w) => page.weapons.add(keyOf(w)));
-      buildWeapons();
-      weaponFilter();
-      E.updateDirty();
-    });
-    $("weaponResetAll").addEventListener("click", () => {
-      page.weapons.clear();
-      buildWeapons();
-      weaponFilter();
-      E.updateDirty();
-    });
+    legacyWeapons.clear();
+    if (n) {
+      E.toast(
+        `旧版「武器解锁」的 ${n} 项勾选已迁移到「武器被动」页（解锁阈值 = 1），` +
+          "请核对后点「应用修改」写入。",
+        "ok",
+        6000
+      );
+    }
   }
 
   // ── 4. 房间管理 ───────────────────────────────────────
@@ -802,7 +756,9 @@
 
   function edits() {
     return {
-      weapons: [...page.weapons],
+      // 武器被动已改走 module_edits（见 weapons.js）；这里保留空数组只是为了
+      // 让载荷结构与后端 Edits 的字段一一对应，不再有任何写入来源。
+      weapons: [],
       rooms: Object.fromEntries(page.rooms),
       enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
       catalysts: [...page.cats],
@@ -814,7 +770,6 @@
   function editTargets() {
     const files = [];
     const push = (f) => { if (!files.includes(f)) files.push(f); };
-    if (page.weapons.size) push("array_arsenal.json");
     if (page.rooms.size) push("array_roombalancing.json");
     if (page.enchants.size) push("array_modificatorsbook.json");
     if (page.cats.size || page.summon !== null) push("array_voidcatalyst.json");
@@ -829,7 +784,7 @@
     if (t.happy) n++;
     if (t.sword) n++;
     if (t.venom !== null) n++;
-    n += page.weapons.size + page.rooms.size + page.enchants.size;
+    n += page.rooms.size + page.enchants.size;
     n += page.cats.size + (page.summon !== null ? 1 : 0);
     n += page.community.size;
     return n;
@@ -838,7 +793,6 @@
   function exportState() {
     return {
       toggles: { ...page.toggles },
-      weapons: [...page.weapons],
       rooms: Object.fromEntries(page.rooms),
       enchants: Object.fromEntries([...page.enchants].map(([row, e]) => [String(row), e])),
       cats: [...page.cats],
@@ -855,7 +809,7 @@
    */
   function clearEdits() {
     page.toggles = { rank: false, happy: false, sword: false, circle: true, venom: null };
-    page.weapons.clear();
+    legacyWeapons.clear();
     page.rooms.clear();
     page.enchants.clear();
     page.cats.clear();
@@ -868,11 +822,9 @@
     $("tgSwordCircle").checked = true;
     if ($("tgVenom")) $("tgVenom").value = catalog?.venom ? catalog.venom.min : 4;
     if (catalog) {
-      buildWeapons();
       buildRooms();
       buildEnchants();
       buildCatalysts();
-      weaponFilter();
       encFilter();
       buildCommunityCards();
     }
@@ -883,7 +835,8 @@
     if (!saved || typeof saved !== "object") return;
     try {
       if (saved.toggles) Object.assign(page.toggles, saved.toggles);
-      (saved.weapons || []).forEach((k) => page.weapons.add(k));
+      // 旧版「武器解锁」页的勾选先收着，catalog 就绪后由 migrateLegacyWeapons 迁移。
+      (saved.weapons || []).forEach((k) => legacyWeapons.add(k));
       Object.entries(saved.rooms || {}).forEach(([k, v]) => page.rooms.set(k, v));
       Object.entries(saved.enchants || {}).forEach(([k, v]) => page.enchants.set(Number(k), v));
       (saved.cats || []).forEach((k) => page.cats.add(k));
@@ -903,7 +856,6 @@
   E.pages.setCatalog = async (data) => {
     catalog = data;
     await preloadPresets();
-    buildWeapons();
     buildRooms();
     buildEnchants();
     buildCatalysts();
@@ -911,6 +863,7 @@
     syncToggles();
     encFilter();
     buildCommunityCards();
+    migrateLegacyWeapons();
   };
   E.pages.patches = patches;
   E.pages.edits = edits;
@@ -921,7 +874,6 @@
   E.pages.clearEdits = clearEdits;
 
   initToggles();
-  initWeapons();
   initRooms();
   initEnchants();
   initCatalysts();
