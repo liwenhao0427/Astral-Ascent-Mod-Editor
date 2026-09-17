@@ -74,6 +74,15 @@
   --sh-2: 0 6px 18px rgba(0, 0, 0, .34);
   --sh-3: 0 18px 48px rgba(0, 0, 0, .52);
 
+  /* ── 弹窗专用表面 ──
+     弹窗要浮在页面上方，必须比页面卡片（--surface-2 #1c212b）明显更亮，
+     再配金色描边与顶部细条，才能一眼看出「这是另一层」。 */
+  --modal-bg:        #272f3e;
+  --modal-head-bg:   #313a4c;
+  --modal-foot-bg:   #1f2531;
+  --modal-line:      rgba(224, 180, 92, .26);
+  --modal-line-soft: rgba(255, 255, 255, .075);
+
   /* ── 动效：统一缓动与时长，避免各处 0.15s/0.2s 默认 ease 混用 ── */
   --ease: cubic-bezier(.16, 1, .3, 1);
   --dur-fast: 110ms;
@@ -486,35 +495,141 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   font-family: var(--font-mono);
 }
 
-/* ── 弹窗 ───────────────────────────────── */
+/* ── 弹窗 ─────────────────────────────────
+   弹窗是浮在页面之上的独立层。原来的写法沿用页面卡片底色，导致「和外面分不开」，
+   这里做三件事拉开层次：
+     ① 表面明显更亮（--modal-bg / --modal-head-bg）＋ 金色描边 ＋ 顶部金色细条；
+     ② 遮罩压得更暗并加模糊，让背后页面退成背景；
+     ③ 内部拆成 head / body / foot 三段，各段有独立底色与分隔线，层次一眼可辨。 */
 .modal-mask {
-  position: fixed; inset: 0; background: rgba(7, 9, 13, .62);
-  backdrop-filter: blur(3px);
-  display: none; z-index: 50; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 50;
+  display: none; align-items: center; justify-content: center;
   padding: var(--sp-5);
+  background: rgba(6, 8, 12, .74);
+  backdrop-filter: blur(5px) saturate(.85);
+  -webkit-backdrop-filter: blur(5px) saturate(.85);
 }
 .modal-mask.show { display: flex; }
+
 .modal {
-  width: 480px; max-width: 94vw; background: var(--surface-2);
-  border: 1px solid var(--border-hi); border-radius: 14px;
-  padding: 18px var(--sp-5); box-shadow: var(--sh-3);
+  position: relative;
+  display: flex; flex-direction: column;
+  width: 520px; max-width: 94vw; max-height: 86vh;
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 28px 70px rgba(0, 0, 0, .62);
 }
-.modal h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-xl); color: var(--text); }
-.modal .m-sub { color: var(--dim); font-size: var(--fs-sm); margin-bottom: 14px; line-height: 1.6; }
+/* 顶部金色细条：弹窗的标志性识别元素 */
+.modal::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; z-index: 2;
+  background: linear-gradient(90deg, transparent,
+              var(--accent) 20%, var(--accent-hi) 50%, var(--accent) 80%, transparent);
+  opacity: .9;
+}
+
+.modal-head {
+  flex: none;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 20px var(--sp-5) 14px;
+  background: var(--modal-head-bg);
+  border-bottom: 1px solid var(--modal-line-soft);
+}
+.modal-head-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.modal-head h3 {
+  margin: 0; font-size: var(--fs-xl); font-weight: 600;
+  color: var(--text); letter-spacing: .01em;
+}
+.modal-head .m-sub {
+  color: var(--dim); font-size: var(--fs-sm); line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.modal-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+
+.modal-body {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+}
+.modal-body > :first-child { margin-top: 0; }
+.modal-body > :last-child { margin-bottom: 0; }
+
+.modal-foot {
+  flex: none;
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2);
+  padding: 13px var(--sp-5);
+  background: var(--modal-foot-bg);
+  border-top: 1px solid var(--modal-line-soft);
+}
+/* 「恢复原版」这类破坏性/次要动作用它靠左，和右侧的确认按钮拉开距离 */
+.foot-lead { margin-right: auto; }
+
+/* ── 弹窗内的字段行 ─────────────────────────
+   三列：标签 / 控件 / 原版值。
+   原先是两列却塞了三个子元素，「原版 X」被挤到下一行且和标签对齐，
+   这正是「呈现不清晰」的主要来源。 */
 .m-field {
-  display: grid; grid-template-columns: 92px 1fr; gap: var(--sp-3);
-  align-items: center; margin-bottom: var(--sp-3);
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, .055);
 }
-.m-field label { color: var(--dim); font-size: var(--fs-sm); }
-.m-orig { color: var(--text-body); font-size: var(--fs-sm); }
-.m-note { color: var(--dim); font-size: var(--fs-xs); margin: 10px 0 0; line-height: 1.6; }
-.m-foot { display: flex; justify-content: space-between; margin-top: var(--sp-4); gap: var(--sp-2); }
+.m-field:last-of-type { border-bottom: 0; }
+.m-field > label {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0; color: var(--text-body); font-size: var(--fs-sm); line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* 批量编辑弹窗：标签里带勾选框，点标签即勾选 */
+.m-field > label.pick { cursor: pointer; color: var(--text); }
+.m-field > label.pick input[type="checkbox"] { width: 15px; height: 15px; flex: none; cursor: pointer; }
+.m-hint { color: var(--dim); font-size: var(--fs-xs); line-height: 1.4; font-weight: 400; }
+
+/* 「原版 X」做成胶囊：标签与数值分色，扫一眼就能和可编辑的输入框区分开 */
+.m-orig {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 3px 9px; border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .075);
+  font-size: var(--fs-xs); white-space: nowrap;
+}
+.m-orig i { font-style: normal; color: var(--dim); }
+.m-orig b { font-weight: 600; color: var(--text-body); font-family: var(--font-mono); }
+
+/* 附魔弹窗的「原版」是一整条复合值（时机 / 概率 / 效果 / 数值），
+   用胶囊会撑成一整块，这里当参考文本显示更清楚。 */
+.m-orig-text { color: var(--text-body); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+/* 已改动的行整行标记，避免在几十个字段里靠肉眼找哪个被改过 */
+.m-field.on {
+  border-bottom-color: transparent;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--accent-soft), transparent 72%);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.m-field.on > label { color: var(--accent); }
+.m-field.on .m-orig b { color: var(--accent); }
+
+.m-input.changed { border-color: var(--accent-line); color: var(--accent); }
+
+.m-note {
+  margin: var(--sp-3) 0 0; padding: 9px 12px;
+  color: var(--text-body); font-size: var(--fs-xs); line-height: 1.65;
+  background: rgba(255, 255, 255, .035);
+  border-left: 2px solid var(--accent-line);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.m-note.lead { margin: 0 0 var(--sp-3); }
 
 /* ── 结果弹窗 ───────────────────────────── */
+.result-modal { width: 520px; }
 .result-title.ok   { color: var(--ok); }
 .result-title.warn { color: var(--warn); }
 .result-title.bad  { color: var(--danger); }
-.result-body { color: var(--text-body); font-size: var(--fs-md); line-height: 1.8; margin: 6px 0 0; }
+.result-body { color: var(--text-body); font-size: var(--fs-md); line-height: 1.8; }
 .result-body p { margin: 0 0 var(--sp-2); }
 .result-body p:last-child { margin-bottom: 0; }
 
@@ -540,10 +655,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* ── 数据文件差异弹窗 ─────────────────────── */
 .diff-list { display: flex; flex-direction: column; gap: var(--sp-3); }
-.diff-modal { width: min(1240px, 96vw); max-height: 88vh; overflow: auto; }
-.diff-modal .card-head { margin-bottom: 6px; }
-.diff-modal-actions, .diff-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.diff-toolbar { margin: 0 0 var(--sp-2); padding: 5px 0; }
+/* 差异弹窗：高度随内容走，上限比普通弹窗高（左右对照的文本行多），
+   固定高度会让小差异留一大片空白。 */
+.diff-modal { width: min(1240px, 96vw); max-height: min(88vh, 940px); }
+.diff-modal .modal-body { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: 0; }
+.diff-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* 工具条常驻：对照长文件时不该滚出视野 */
+.diff-modal .diff-toolbar {
+  position: sticky; top: 0; z-index: 3;
+  margin: 0; padding: var(--sp-3) 0 var(--sp-2);
+  background: var(--modal-bg);
+  border-bottom: 1px solid var(--modal-line-soft);
+}
+.diff-modal .side-diff { max-height: min(58vh, 620px); }
 .side-diff { overflow: auto; max-height: 68vh; background: #0c0e13; border: 1px solid var(--border); border-radius: var(--r-sm); }
 .side-diff-table { min-width: 780px; font: var(--fs-sm)/1.3 var(--font-mono); }
 .side-diff-header, .side-diff-row { display: grid; grid-template-columns: 1fr 1fr; }
@@ -643,15 +767,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 .list-more { display: flex; justify-content: center; margin-top: 14px; }
 
-.modal #mvModalBody { max-height: 58vh; overflow-y: auto; }
-.m-field label { display: flex; flex-direction: column; gap: 2px; }
-.m-hint { color: var(--dim); font-size: var(--fs-xs); line-height: 1.45; }
-.m-input.changed { border-color: var(--accent-line); color: var(--accent); }
+/* 模块详情弹窗：字段多（角色卡可达几十项），标签下还要挂一行说明，改成纵向排；
+   宽度也要放宽，否则「标签 / 输入框 / 原版胶囊」三列会被挤扁。 */
+.mv-modal { width: 620px; }
+.mv-modal .m-field { grid-template-columns: 150px minmax(0, 1fr) auto; }
+.mv-modal .m-field > label { flex-direction: column; align-items: flex-start; gap: 2px; }
+
+/* 分组小标题：金色 + 右侧延展细线，让长字段列表能一眼看出分了几段 */
 .mv-modal-group {
-  margin: 14px 0 var(--sp-2); color: var(--dim); font-size: var(--fs-xs);
-  letter-spacing: .06em; text-transform: uppercase;
-  border-bottom: 1px solid var(--border); padding-bottom: var(--sp-1);
+  display: flex; align-items: center; gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--accent); font-size: var(--fs-xs); font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase;
 }
+.mv-modal-group::after { content: ""; flex: 1; height: 1px; background: var(--modal-line-soft); }
 .mv-modal-group:first-child { margin-top: 0; }
 
 /* ── 通用模块视图（moduleview.js） ────────────────────────── */

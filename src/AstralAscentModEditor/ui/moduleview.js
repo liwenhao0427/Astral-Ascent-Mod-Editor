@@ -182,13 +182,16 @@
     modalMask = el("div", "modal-mask");
     modalMask.id = "mvModalMask";
     modalMask.innerHTML =
-      '<div class="modal">' +
+      '<div class="modal mv-modal">' +
+      '<div class="modal-head">' +
+      '<div class="modal-head-text">' +
       '<h3 id="mvModalTitle">详情</h3>' +
       '<div class="m-sub mono" id="mvModalSub"></div>' +
-      '<div id="mvModalBody"></div>' +
-      '<div class="m-foot">' +
-      '<button class="btn ghost" id="mvModalReset">恢复原版</button>' +
-      '<span style="flex:1"></span>' +
+      "</div>" +
+      "</div>" +
+      '<div class="modal-body" id="mvModalBody"></div>' +
+      '<div class="modal-foot">' +
+      '<button class="btn ghost foot-lead" id="mvModalReset">恢复原版</button>' +
       '<button class="btn ghost" id="mvModalClose">取消</button>' +
       '<button class="btn primary" id="mvModalDone">完成</button>' +
       "</div></div>";
@@ -233,7 +236,9 @@
     for (const g of groups) {
       if (g.name) body.appendChild(el("div", "mv-modal-group", esc(g.name)));
       for (const f of g.fields) {
-        const row = el("div", "m-field");
+        // 已改动的行整行高亮，避免在几十个字段里靠肉眼找哪个被改过
+        const changed = M.isChanged(entry, f, M.editOf(view.id, entry.key));
+        const row = el("div", "m-field" + (changed ? " on" : ""));
         const label = el("label");
         label.textContent = f.label;
         if (f.hint) {
@@ -248,11 +253,16 @@
             view.refreshCard(key);
           })
         );
-        const orig = el("span", "m-orig mono");
-        const original = f.original === null || f.original === undefined || f.original === ""
+        // 「原版 X」做成带标签的胶囊：标签与数值分色，扫一眼就能和输入框区分开
+        const orig = el("span", "m-orig");
+        const origKey = el("i");
+        origKey.textContent = "原版";
+        const origVal = el("b");
+        origVal.textContent = f.original === null || f.original === undefined || f.original === ""
           ? "（空）"
           : String(f.original);
-        orig.textContent = "原版 " + original;
+        orig.appendChild(origKey);
+        orig.appendChild(origVal);
         row.appendChild(orig);
         body.appendChild(row);
       }

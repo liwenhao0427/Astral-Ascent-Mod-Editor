@@ -1,6 +1,6 @@
 [package]
 name = "astral-ascent-mod-editor"
-version = "1.2.2"
+version = "1.2.3"
 edition = "2021"
 description = "Astral Ascent 数据 Mod 编辑器"
 

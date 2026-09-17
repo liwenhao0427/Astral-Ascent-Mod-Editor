@@ -44,7 +44,7 @@
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v1.2.2</div>
+       <div class="nav-note">v1.2.3</div>
     </nav>
 
     <main class="content">
@@ -254,7 +254,7 @@
             每个一张卡片，点开即可编辑（这些表没有官方说明，改动前建议先备份）。<br />
             所有改动统一由底部「应用修改」写入，取消编辑的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v1.2.2。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v1.2.3。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>
@@ -277,30 +277,35 @@
 <!-- 附魔编辑弹窗 -->
 <div class="modal-mask" id="encModalMask">
   <div class="modal">
-    <h3 id="encModalTitle">附魔编辑</h3>
-    <div class="m-sub" id="encModalSub"></div>
-    <div class="m-field"><label>触发时机</label>
-      <select class="m-select" id="mTrigger">
-        <option value="modTrigger_onHit">命中时</option>
-        <option value="modTrigger_onLaunch">施放时</option>
-      </select>
+    <div class="modal-head">
+      <div class="modal-head-text">
+        <h3 id="encModalTitle">附魔编辑</h3>
+        <div class="m-sub" id="encModalSub"></div>
+      </div>
     </div>
-    <div class="m-field"><label>触发概率</label>
-      <select class="m-select" id="mCond"></select>
+    <div class="modal-body">
+      <div class="m-field"><label>触发时机</label>
+        <select class="m-select" id="mTrigger">
+          <option value="modTrigger_onHit">命中时</option>
+          <option value="modTrigger_onLaunch">施放时</option>
+        </select>
+      </div>
+      <div class="m-field"><label>触发概率</label>
+        <select class="m-select" id="mCond"></select>
+      </div>
+      <div class="m-field"><label>效果</label>
+        <select class="m-select" id="mEffect"></select>
+      </div>
+      <div class="m-field"><label>效果值</label>
+        <input class="m-input" id="mValue" spellcheck="false">
+      </div>
+      <div class="m-field"><label>原版</label>
+        <span class="m-orig-text mono" id="mOrig"></span>
+      </div>
+      <p class="m-note">效果值含义随效果而定：状态类为「层数」，伤害类为「百分比」（如 20%）。原版值显示在下方备注。</p>
     </div>
-    <div class="m-field"><label>效果</label>
-      <select class="m-select" id="mEffect"></select>
-    </div>
-    <div class="m-field"><label>效果值</label>
-      <input class="m-input" id="mValue" spellcheck="false">
-    </div>
-    <p class="m-note">效果值含义随效果而定：状态类为「层数」，伤害类为「百分比」（如 20%）。原版值显示在下方备注。</p>
-    <div class="m-field" style="margin-bottom:0"><label>原版</label>
-      <span class="m-orig" id="mOrig"></span>
-    </div>
-    <div class="m-foot">
-      <button class="btn ghost" id="mReset">恢复原版</button>
-      <span style="flex:1"></span>
+    <div class="modal-foot">
+      <button class="btn ghost foot-lead" id="mReset">恢复原版</button>
       <button class="btn" id="mCancel">取消</button>
       <button class="btn primary" id="mSave">保存</button>
     </div>
@@ -312,50 +317,59 @@
 <!-- 单个数据文件差异弹窗：从「数据文件状态」对应行打开。 -->
 <div class="modal-mask" id="fileDiffMask">
   <div class="modal diff-modal">
-    <div class="card-head">
-      <h3 id="fileDiffTitle">数据文件差异</h3>
-      <div class="diff-modal-actions">
+    <div class="modal-head">
+      <div class="modal-head-text">
+        <h3 id="fileDiffTitle">数据文件差异</h3>
+        <div class="m-sub" id="fileDiffSummary"></div>
+      </div>
+      <div class="modal-head-actions">
         <button class="btn sm ghost" id="fileDiffOpenInitial">打开初始化原版</button>
         <button class="btn sm ghost" id="fileDiffOpenCurrent">打开当前文件</button>
         <button class="btn sm ghost" id="fileDiffClose">关闭</button>
       </div>
     </div>
-    <p class="m-sub" id="fileDiffSummary"></p>
-    <div class="diff-toolbar">
-      <span class="dim">上下文</span>
-      <button class="btn sm ghost" id="fileDiffExpandAbove">展开上方</button>
-      <button class="btn sm ghost" id="fileDiffExpandBelow">展开下方</button>
-      <button class="btn sm ghost" id="fileDiffExpandAll">展开全部</button>
-      <button class="btn sm ghost" id="fileDiffCollapse">收起上下文</button>
+    <div class="modal-body">
+      <div class="diff-toolbar">
+        <span class="dim">上下文</span>
+        <button class="btn sm ghost" id="fileDiffExpandAbove">展开上方</button>
+        <button class="btn sm ghost" id="fileDiffExpandBelow">展开下方</button>
+        <button class="btn sm ghost" id="fileDiffExpandAll">展开全部</button>
+        <button class="btn sm ghost" id="fileDiffCollapse">收起上下文</button>
+      </div>
+      <div class="diff-list" id="fileDiffContainer"><div class="empty">正在计算差异…</div></div>
+      <p class="m-note">左侧是初始化时的原版文本，右侧是当前界面计算出的最终版本文本；同一处发生冲突时以 Mod 预设为准。</p>
     </div>
-    <div class="diff-list" id="fileDiffContainer"><div class="empty">正在计算差异…</div></div>
-    <p class="m-note">左侧是初始化时的原版文本，右侧是当前界面计算出的最终版本文本；同一处发生冲突时以 Mod 预设为准。</p>
   </div>
 </div>
 
 <!-- 附魔批量编辑弹窗（需求 4）：只写入勾选了「修改」的字段，其余保持原样 -->
 <div class="modal-mask" id="encBulkMask">
   <div class="modal">
-    <h3 id="encBulkTitle">批量编辑附魔</h3>
-    <div class="m-sub" id="encBulkSub"></div>
-    <div class="m-field"><label><input type="checkbox" id="bTriggerOn"> 触发时机</label>
-      <select class="m-select" id="bTrigger" disabled>
-        <option value="modTrigger_onHit">命中时</option>
-        <option value="modTrigger_onLaunch">施放时</option>
-      </select>
+    <div class="modal-head">
+      <div class="modal-head-text">
+        <h3 id="encBulkTitle">批量编辑附魔</h3>
+        <div class="m-sub" id="encBulkSub"></div>
+      </div>
     </div>
-    <div class="m-field"><label><input type="checkbox" id="bCondOn"> 触发概率</label>
-      <select class="m-select" id="bCond" disabled></select>
+    <div class="modal-body">
+      <p class="m-note lead">只勾选需要统一的字段。未勾选的字段保持每条原有取值不变，不会互相覆盖。</p>
+      <div class="m-field"><label class="pick"><input type="checkbox" id="bTriggerOn"> 触发时机</label>
+        <select class="m-select" id="bTrigger" disabled>
+          <option value="modTrigger_onHit">命中时</option>
+          <option value="modTrigger_onLaunch">施放时</option>
+        </select>
+      </div>
+      <div class="m-field"><label class="pick"><input type="checkbox" id="bCondOn"> 触发概率</label>
+        <select class="m-select" id="bCond" disabled></select>
+      </div>
+      <div class="m-field"><label class="pick"><input type="checkbox" id="bEffectOn"> 效果</label>
+        <select class="m-select" id="bEffect" disabled></select>
+      </div>
+      <div class="m-field"><label class="pick"><input type="checkbox" id="bValueOn"> 效果值</label>
+        <input class="m-input" id="bValue" spellcheck="false" disabled>
+      </div>
     </div>
-    <div class="m-field"><label><input type="checkbox" id="bEffectOn"> 效果</label>
-      <select class="m-select" id="bEffect" disabled></select>
-    </div>
-    <div class="m-field"><label><input type="checkbox" id="bValueOn"> 效果值</label>
-      <input class="m-input" id="bValue" spellcheck="false" disabled>
-    </div>
-    <p class="m-note">只勾选需要统一的字段。未勾选的字段保持每条原有取值不变，不会互相覆盖。</p>
-    <div class="m-foot">
-      <span style="flex:1"></span>
+    <div class="modal-foot">
       <button class="btn" id="bCancel">取消</button>
       <button class="btn primary" id="bSave">应用到选中项</button>
     </div>
@@ -366,11 +380,14 @@
 
 <!-- 结果弹窗（应用修改 / 启动游戏的明确反馈） -->
 <div class="modal-mask" id="resultMask">
-  <div class="modal">
-    <h3 class="result-title" id="resultTitle">结果</h3>
-    <div class="result-body" id="resultBody"></div>
-    <div class="m-foot">
-      <span style="flex:1"></span>
+  <div class="modal result-modal">
+    <div class="modal-head">
+      <h3 class="result-title" id="resultTitle">结果</h3>
+    </div>
+    <div class="modal-body">
+      <div class="result-body" id="resultBody"></div>
+    </div>
+    <div class="modal-foot">
       <button class="btn primary" id="resultOk">知道了</button>
     </div>
   </div>
