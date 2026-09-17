@@ -21,7 +21,7 @@
 - 已删除：`src/AstralAscentModLoader`、`third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides`、游戏根目录的 `version.dll`。
 - 保留的日志开关能力：若日后仍需引擎调试台，可在启动游戏前设置环境变量 `CHOWDREN_SHOW_DEBUGGER=1`（编辑器不再代设）。
 
-### 2. 磁石战士 Mod 编辑器 v0.8.0（局外数据 Mod 编辑器）
+### 2. 磁石战士 Mod 编辑器 v0.8.1（局外数据 Mod 编辑器）
 
 - 位置：`src/AstralAscentModEditor/`（Tauri 应用，客户侧零安装）。直接改写游戏根目录的 Construct 数据文件，写入前自动备份、可一键还原。
 - v0.5.0 起界面按 `docs/编辑器UI原型.html` 重构：原来的「功能模组 + 单项修改」两页合并为七个**数据 Mod 页面**，
@@ -73,6 +73,15 @@
 ## 更新记录
 
 ### 2026-09-17
+
+- **编辑器 v0.8.1：修复数据模块页签点击后不显示高亮**
+  - `ui/modules.js` 的 `openModule()` 原先先调用 `highlightNav()` 点亮当前模块页签，
+    紧接着又用 `querySelectorAll(".nav-item")` 清空全部页签的 `active`，把刚点亮的高亮立刻抹掉，
+    表现为点击左侧任一「数据模块」分组下的模块页签后没有任何选中反馈。
+  - 改为先清空**非模块**页签（`.nav-item:not(.module-nav-item)`）的高亮，再调用 `highlightNav()`
+    点亮本模块，顺序与选择器都做了修正。
+  - 同步把版本号升到 v0.8.1（`version.txt` / `Cargo.toml` / `tauri.conf.json` / `index.html` 两处），
+    重新构建并复制到游戏根目录。
 
 - **编辑器 v0.8.0：新增「数据模块」体系（34 个模块 tab）**
   - 后端新增声明式模块注册表（`module_specs.rs` / `module_list.rs` / `module_names.rs` / `modules.rs` /

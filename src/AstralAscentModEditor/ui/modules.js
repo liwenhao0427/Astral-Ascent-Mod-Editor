@@ -276,10 +276,13 @@
   async function openModule(id) {
     state.active = id;
     state.shown = PAGE_SIZE;
-    highlightNav();
-    document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+    // 先清掉其它页面的高亮，再点亮本模块，顺序不能反。
+    document.querySelectorAll(".nav-item:not(.module-nav-item)").forEach((n) =>
+      n.classList.remove("active")
+    );
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     $("view-module").classList.add("active");
+    highlightNav();
     if (!state.data[id]) {
       $("moduleGrid").innerHTML = '<p class="hint">正在读取…</p>';
       try {
