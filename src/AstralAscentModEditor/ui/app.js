@@ -381,48 +381,91 @@
     return rows;
   }
 
+  /**
+   * 把差异行切成若干「改动块」。
+   *
+   * 两块改动之间只要相隔超过 2×上下文行就拆成两块，中间那段相同的行折叠起来。
+   * 原实现只按「第一处改动」和「最后一处改动」画范围，结果一前一后两处改动之间
+   * 几百行相同的 JSON 全都会一直显示出来（用户反馈过）。
+   */
+  function diffHunks(rows, context) {
+    const changed = [];
+    rows.forEach((row, index) => {
+      if (row.kind === "change") changed.push(index);
+    });
+    if (!changed.length) return [];
+    const ranges = [];
+    let start = changed[0];
+    let end = changed[0];
+    for (let i = 1; i < changed.length; i++) {
+      // 相邻改动之间只隔着不超过 2×上下文行时合成一块。
+      if (changed[i] - end <= context * 2 + 1) {
+        end = changed[i];
+      } else {
+        ranges.push([start, end]);
+        start = changed[i];
+        end = changed[i];
+      }
+    }
+    ranges.push([start, end]);
+    return ranges.map(([a, b]) => [
+      Math.max(0, a - context),
+      Math.min(rows.length - 1, b + context),
+    ]);
+  }
+
   function buildSideDiff(f) {
     const wrapper = document.createElement("div");
     wrapper.className = "side-diff";
     const rows = buildSideRows(f.text_lines || []);
-    const changed = rows.map((row, index) => row.kind === "change" ? index : -1).filter((i) => i >= 0);
-    const firstChange = changed.length ? changed[0] : 0;
-    const lastChange = changed.length ? changed[changed.length - 1] : rows.length - 1;
-    const expanded = activeFileDiff?.expanded || { above: false, below: false, all: false };
+    const hunks = diffHunks(rows, DIFF_CONTEXT);
+    const expanded = activeFileDiff?.expanded || { all: false };
+    if (!expanded.gaps) expanded.gaps = new Set();
+    const firstStart = hunks.length ? hunks[0][0] : 0;
+    const lastEnd = hunks.length ? hunks[hunks.length - 1][1] : rows.length - 1;
+    const visible = (index) => {
+      if (expanded.all) return true;
+      if (expanded.gaps.has(index)) return true;
+      if (expanded.above && index < firstStart) return true;
+      if (expanded.below && index > lastEnd) return true;
+      return hunks.some(([a, b]) => index >= a && index <= b);
+    };
+
     const table = document.createElement("div");
     table.className = "side-diff-table";
     const header = document.createElement("div");
     header.className = "side-diff-header";
     header.innerHTML = "<span>初始化原版</span><span>最终当前版本</span>";
     table.appendChild(header);
-    let hidden = 0;
+
+    let hiddenFrom = -1;
     rows.forEach((row, index) => {
-      const visible = row.kind === "change" || expanded.all ||
-        (index >= firstChange - DIFF_CONTEXT && index <= lastChange + DIFF_CONTEXT) ||
-        (expanded.above && index < firstChange) || (expanded.below && index > lastChange);
-      if (!visible) {
-        hidden++;
+      if (!visible(index)) {
+        if (hiddenFrom < 0) hiddenFrom = index;
         return;
       }
-      if (hidden) {
-        table.appendChild(buildContextButton(hidden, index));
-        hidden = 0;
+      if (hiddenFrom >= 0) {
+        table.appendChild(buildContextButton(hiddenFrom, index - hiddenFrom));
+        hiddenFrom = -1;
       }
       table.appendChild(buildSideRow(row));
     });
-    if (hidden) table.appendChild(buildContextButton(hidden, rows.length));
+    if (hiddenFrom >= 0) {
+      table.appendChild(buildContextButton(hiddenFrom, rows.length - hiddenFrom));
+    }
     wrapper.appendChild(table);
     return wrapper;
   }
 
-  function buildContextButton(count, index) {
+  function buildContextButton(from, count) {
     const button = document.createElement("button");
     button.className = "diff-context-button";
     button.textContent = `… 展开 ${count} 行未修改内容 …`;
     button.addEventListener("click", () => {
       if (!activeFileDiff) return;
-      if (index <= (activeFileDiff.diff.text_lines?.length || 0) / 2) activeFileDiff.expanded.above = true;
-      else activeFileDiff.expanded.below = true;
+      if (!activeFileDiff.expanded.gaps) activeFileDiff.expanded.gaps = new Set();
+      // 只展开这一段：把该段每一行都标记成可见，其它折叠段保持折叠。
+      for (let i = from; i < from + count; i++) activeFileDiff.expanded.gaps.add(i);
       renderActiveFileDiff();
     });
     return button;
@@ -490,7 +533,7 @@
       container.innerHTML = '<div class="empty">没有具体差异</div>';
       return;
     }
-    activeFileDiff = { file, diff, expanded: { above: false, below: false, all: false } };
+    activeFileDiff = { file, diff, expanded: { above: false, below: false, all: false, gaps: new Set() } };
     summary.textContent = `${diff.changes.length} 处差异` +
       (diff.will_write ? "，应用时会写入" : "，无需写入");
     renderActiveFileDiff();
@@ -799,6 +842,20 @@
     }
   }
 
+  /** 在资源管理器里打开游戏根目录（顶栏「浏览…」后面的按钮）。 */
+  async function doOpenGameDir() {
+    const dir = (state.gameDir || $("gamePath").value || "").trim();
+    if (!dir) {
+      toast("请先选择游戏目录", "bad");
+      return;
+    }
+    try {
+      await invoke("reveal_in_explorer", { path: dir });
+    } catch (err) {
+      toast(String(err), "bad");
+    }
+  }
+
   // ── 对外接口与绑定 ────────────────────────────────────
   window.EDITOR = {
     state,
@@ -816,6 +873,7 @@
   };
 
   $("btnBrowse").addEventListener("click", pickDirectory);
+  $("btnOpenGameDir").addEventListener("click", doOpenGameDir);
   $("btnVerify").addEventListener("click", verify);
   $("btnApply").addEventListener("click", () => doApply(false));
   $("btnApplyLaunch").addEventListener("click", () => doApply(true));
@@ -854,7 +912,7 @@
     if (activeFileDiff) { activeFileDiff.expanded.all = true; renderActiveFileDiff(); }
   });
   $("fileDiffCollapse").addEventListener("click", () => {
-    if (activeFileDiff) { activeFileDiff.expanded = { above: false, below: false, all: false }; renderActiveFileDiff(); }
+    if (activeFileDiff) { activeFileDiff.expanded = { above: false, below: false, all: false, gaps: new Set() }; renderActiveFileDiff(); }
   });
   document.querySelectorAll(".module-diff-button").forEach((button) => {
     button.addEventListener("click", () => showFileDiff(button.dataset.file));

@@ -217,10 +217,12 @@ fn extract_spellbook(
 
             // 关联命中行的伤害（在 array_hithandler.json 里，指针跨文件）。
             let handler_no = seg(SEG_HANDLER);
-            let mut sub = key.clone();
+            // 副标题只留关联命中行 ID：原先还带着 `spell_100` 这种原始键，
+            // 用户反馈看不懂 —— 中文说明改由 `desc` 承担（见下方 skill_desc_<id>）。
+            let mut sub = String::new();
             if let Ok(n) = handler_no.parse::<i64>() {
                 if let Some((hid, row)) = handler_rows.first(n) {
-                    sub = format!("{key} → {hid}");
+                    sub = hid.to_string();
                     for (id, label, col) in
                         [("dmg_min", "基础伤害下限", 7usize), ("dmg_max", "基础伤害上限", 8usize)]
                     {
@@ -252,6 +254,15 @@ fn extract_spellbook(
                 None => return None,
             };
 
+            // 卡片上显示游戏内的法术说明（`skill_desc_<id>`），而不是原始键。
+            // 说明里会嵌套 `{textHint_uSpell}` / `{heroes_ayla}` / `{effect_aylaMark}`
+            // 这类本地化引用，要展开一次；剩下的 `{value_xxx}` 是运行时数值，
+            // 游戏里也没有对应文本，原样保留。
+            let desc = namer
+                .text(&format!("skill_desc_{id}"))
+                .map(|t| one_line(&namer.expand(&t, 3)))
+                .unwrap_or_default();
+
             // 元素筛选器给的是单个元素名，而这一段是 `electric;ice;fire;poison;neutral`
             // 这样的列表，取首个片段才能和筛选选项对上（与 FilterSrc::ColToken 同规则）。
             let element_tag = element.split(';').next().unwrap_or("").trim().to_string();
@@ -260,7 +271,7 @@ fn extract_spellbook(
                 key: key.clone(),
                 name,
                 sub,
-                desc: String::new(),
+                desc,
                 tags: vec![element_tag],
                 fields,
                 raw: Some(raw),
@@ -658,10 +669,11 @@ fn extract_arsenal(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut
             continue;
         };
         let id = h as i64 * 100 + w as i64 * 10 + p as i64;
+        let hero = hero_name(namer, h as i64);
         let name = namer
             .text(&format!("arsenal_passive_title_{id}"))
             .map(|t| one_line(&t))
-            .unwrap_or_else(|| format!("角色{} 武器{} 被动{}", h as i64, w as i64, p as i64));
+            .unwrap_or_else(|| format!("武器被动 {id}"));
         let fields = def
             .fields
             .iter()
@@ -677,9 +689,10 @@ fn extract_arsenal(def: &ModuleDef, root: &Value, namer: &Namer) -> Vec<EntryOut
         out.push(EntryOut {
             key: format!("r{row}"),
             name,
+            // 副标题写明「哪个角色的哪把武器的第几个被动」，筛选器也用中文角色名。
             desc: String::new(),
-            sub: format!("{h} / {w} / {p}"),
-            tags: vec![format!("{}", h as i64)],
+            sub: format!("{hero} · 武器 {} · 被动 {}", w as i64, p as i64),
+            tags: vec![hero],
             fields,
             raw: None,
         });

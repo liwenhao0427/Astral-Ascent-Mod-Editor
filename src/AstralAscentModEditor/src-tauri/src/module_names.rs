@@ -427,19 +427,27 @@ pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// 角色编号 → 游戏内中文名。
+/// 角色编号 → 本地化键 `heroes_<slug>` 的 slug 表（编号 1 起）。
 ///
 /// 编号取自游戏数据：`array_playerstartingvalues.json` 的 `Tag` 首段（`3;2` = 角色 3 第 2 槽），
 /// 与 `array_arsenal.json` 的 `Hero ID`、`array_mainmenu_charpos.json` 的行序一致。
-/// 名字统一读本地化键 `heroes_<slug>`，保证与游戏内完全一致。
 const HERO_SLUGS: [&str; 6] = ["ayla", "kiran", "calie", "octave", "yamat", "arven"];
 
+/// 角色编号 → 本地化键 `heroes_<slug>` 里的 slug（取不到返回 None）。
+pub fn hero_slug(no: i64) -> Option<&'static str> {
+    if no < 1 {
+        return None;
+    }
+    HERO_SLUGS.get((no - 1) as usize).copied()
+}
+
+/// 角色编号 → 游戏内中文名。
+///
+/// 名字统一读本地化键 `heroes_<slug>`，保证与游戏内完全一致。
 pub fn hero_name(namer: &Namer, no: i64) -> String {
-    if no >= 1 {
-        if let Some(slug) = HERO_SLUGS.get((no - 1) as usize) {
-            if let Some(text) = namer.text(&format!("heroes_{slug}")) {
-                return text;
-            }
+    if let Some(slug) = hero_slug(no) {
+        if let Some(text) = namer.text(&format!("heroes_{slug}")) {
+            return text;
         }
     }
     format!("角色{no}")

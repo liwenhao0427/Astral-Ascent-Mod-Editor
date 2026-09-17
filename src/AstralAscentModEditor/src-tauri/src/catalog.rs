@@ -40,6 +40,8 @@ pub struct WeaponEntry {
     pub w: i64,
     pub p: i64,
     pub name: String,
+    /// 所属角色的游戏内中文名（艾拉 / 基兰 / …），前端据此显示与筛选。
+    pub hero: String,
     pub unlock: f64,
 }
 
@@ -376,11 +378,17 @@ pub fn list_catalog(game_dir: &Path) -> Result<Catalog, String> {
             "arsenal_passive_title_{}",
             h as i64 * 100 + w as i64 * 10 + p as i64
         ));
+        // 角色名走 `heroes_<slug>`，取不到就退回「角色N」。
+        let hero = crate::module_names::hero_slug(h as i64)
+            .map(|slug| loc(&format!("heroes_{slug}")))
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| format!("角色{}", h as i64));
         weapons.push(WeaponEntry {
             h: h as i64,
             w: w as i64,
             p: p as i64,
             name,
+            hero,
             unlock: cell_num(&arsenal, row, 6).unwrap_or(0.0),
         });
     }

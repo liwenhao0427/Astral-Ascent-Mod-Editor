@@ -110,15 +110,19 @@ pub fn detect_game_dir() -> Option<String> {
 
 /// 游戏存档目录的候选位置（需求 7：一键打开存档目录）。
 ///
-/// Astral Ascent 用 Unity/Chowdren 默认的 `%USERPROFILE%\AppData\LocalLow\<公司>\<产品>`
-/// 布局，同时兼顾 `AppData\Local`、`AppData\Roaming` 以及 Steam 云存档
-/// `userdata\<账号ID>\1280930\`。
+/// 实测本作（Steam 版）把存档放在 `%USERPROFILE%\Saved Games\Astral Ascent\<SteamID>\`，
+/// 所以 `Saved Games` 排在最前；后面再兜底 Unity 默认的
+/// `%USERPROFILE%\AppData\LocalLow\<公司>\<产品>`、`AppData\Local`、`AppData\Roaming`
+/// 以及 Steam 云存档 `userdata\<账号ID>\1280930\`。
 pub fn save_dir_candidates() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     let home = std::env::var("USERPROFILE").ok();
 
     if let Some(home) = &home {
         let user = PathBuf::from(home);
+        // 实际生效的位置（Windows「保存的游戏」目录，语言无关）。
+        out.push(user.join("Saved Games").join("Astral Ascent"));
+        out.push(user.join("Saved Games").join("AstralAscent"));
         // Unity 默认（LocalLow），公司目录名在所有已知版本里都是 Hibernian Workshop。
         for company in [
             "Hibernian Workshop",
@@ -168,7 +172,12 @@ pub fn find_save_dir() -> Option<PathBuf> {
             continue;
         }
         if let Ok(entries) = std::fs::read_dir(dir) {
+            // 存档目录里通常直接躺着存档文件，但本作是「一个 SteamID 一个子目录」，
+            // 所以子目录同样算命中。
             let has_save = entries.flatten().any(|e| {
+                if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                    return true;
+                }
                 let name = e.file_name().to_string_lossy().to_ascii_lowercase();
                 name.ends_with(".sav")
                     || name.ends_with(".json")
@@ -187,4 +196,33 @@ pub fn find_save_dir() -> Option<PathBuf> {
 /// 游戏存档目录（返回字符串），用于前端展示。
 pub fn save_dir_string() -> Option<String> {
     find_save_dir().map(|p| p.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 实测本作存档在 `%USERPROFILE%\Saved Games\Astral Ascent\<SteamID>\`，
+    /// 所以候选列表第一条必须是它（早先只找 AppData\LocalLow，本机根本不存在）。
+    #[test]
+    fn save_dir_prefers_saved_games() {
+        let candidates = save_dir_candidates();
+        let first = candidates
+            .first()
+            .expect("候选列表不应为空")
+            .to_string_lossy()
+            .to_string();
+        assert!(
+            first.contains("Saved Games") && first.contains("Astral Ascent"),
+            "第一条候选应是 Saved Games 下的存档目录：{first}"
+        );
+        // 本机存在真实存档时，find_save_dir 必须挑中它。
+        if let Some(dir) = find_save_dir() {
+            let text = dir.to_string_lossy().to_string();
+            assert!(
+                text.contains("Saved Games"),
+                "本机存在 Saved Games 存档，却挑中了 {text}"
+            );
+        }
+    }
 }

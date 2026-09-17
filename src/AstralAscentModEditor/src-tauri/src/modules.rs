@@ -394,7 +394,7 @@ fn extract_rows(def: &ModuleDef, root: &Value, namer: &Namer, key_col: usize) ->
             .collect();
         out.push(EntryOut {
             key: format!("r{row}"),
-            name: one_line(&namer.resolve(&def.name, &key, row, None, Some(root))),
+            name: fill_name(namer, def, root, row, &namer.resolve(&def.name, &key, row, None, Some(root))),
             tags: entry_tags(def, root, row, &key),
             desc: entry_desc(def, root, namer, row),
             sub: key,
@@ -405,15 +405,44 @@ fn extract_rows(def: &ModuleDef, root: &Value, namer: &Namer, key_col: usize) ->
     out
 }
 
+/// 名称模板里可以用 `{effectValue}` 引用同一行的「效果值」列。
+///
+/// 目前只有赐福池（`array_levelperk.json`，效果值在 col 4）用到：
+/// 不填的话名字会显示成「特性法术冷却时间减少{effectValue}秒」。
+fn name_value_col(def: &ModuleDef) -> Option<usize> {
+    match def.id {
+        "perks" => Some(4),
+        _ => None,
+    }
+}
+
+/// 把名称里残留的 `{effectValue}` 换成同一行的效果值，再展开嵌套的本地化引用。
+fn fill_name(namer: &Namer, def: &ModuleDef, root: &Value, row: usize, name: &str) -> String {
+    let mut text = name.to_string();
+    if let Some(col) = name_value_col(def) {
+        if text.contains("{effectValue}") {
+            text = text.replace("{effectValue}", cell_text(root, row, col).trim());
+        }
+    }
+    if text.contains('{') {
+        text = namer.expand(&text, 3);
+    }
+    one_line(&text)
+}
+
 /// 少数模块在通用字段之外还要补一段人话说明。
 ///
-/// 目前只有光环池：`array_relicsbook.json` 没有描述列，说明文字要靠
-/// `auraEffect_<语义标签>` 本地化模板拼出来（见 [`crate::module_names::aura_desc`]）。
-/// 用一张小表按模块 id 分派，避免为这一个模块给 `ModuleDef` 加字段、
+/// - 光环池：`array_relicsbook.json` 没有描述列，说明文字要靠
+///   `auraEffect_<语义标签>` 本地化模板拼出来（见 [`crate::module_names::aura_desc`]）。
+/// - 赐福池：标题已经是中文了，但排错 / 对照数据时还需要原始语义标签
+///   （如 `uspell_cdDecrease`），把它放在说明行里，也顺带能搜到。
+///
+/// 用一张小表按模块 id 分派，避免为个别模块给 `ModuleDef` 加字段、
 /// 进而改动全部 35 个模块定义。
 fn entry_desc(def: &ModuleDef, root: &Value, namer: &Namer, row: usize) -> String {
     match def.id {
         "auras" => crate::module_names::aura_desc(namer, root, row),
+        "perks" => cell_text(root, row, 3).trim().to_string(),
         _ => String::new(),
     }
 }
@@ -793,5 +822,97 @@ mod tests {
         for info in infos.iter().filter(|i| i.home == "chance") {
             assert!(info.count > 0, "{} 的条目数为 0，页面上会是空的", info.id);
         }
+    }
+
+    /// 赐福池的名称要用第 3 列原值当本地化键。
+    ///
+    /// 早先模板写成了 `uspell_{v}`（多一层前缀），而列里已经是 `uspell_cdDecrease`
+    /// 这种完整键，于是 224 条全部取不到中文、只能显示原始标签。
+    /// 顺带验证 `{effectValue}` 被同一行的效果值填上（否则名字里会留占位符）。
+    #[test]
+    fn perk_names_use_direct_loca_key() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "perks").unwrap();
+        let cd: Vec<&EntryOut> = data
+            .entries
+            .iter()
+            .filter(|e| e.name.contains("特性法术冷却时间减少"))
+            .collect();
+        assert!(
+            cd.len() >= 5,
+            "应能按中文名找到「特性法术冷却时间减少」的赐福，实际 {}",
+            cd.len()
+        );
+        for entry in &cd {
+            assert!(
+                !entry.name.contains("{effectValue}"),
+                "{} 的名称没把效果值填进去：{}",
+                entry.key,
+                entry.name
+            );
+            assert_eq!(
+                entry.desc, "uspell_cdDecrease",
+                "原始语义标签应保留在说明行里，便于对照数据"
+            );
+        }
+    }
+
+    /// 武器被动要显示所属角色（游戏内中文名），并且能按角色筛选。
+    #[test]
+    fn arsenal_shows_hero_name() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "arsenal").unwrap();
+        assert!(!data.entries.is_empty(), "武器被动不应为空");
+        assert_eq!(data.filters.len(), 1, "应有「角色」筛选器");
+        let mut heroes: Vec<String> = Vec::new();
+        for entry in &data.entries {
+            assert_eq!(entry.tags.len(), 1, "{} 的角色标签数量不对", entry.key);
+            let hero = entry.tags[0].clone();
+            assert!(
+                hero.chars().any(|c| !c.is_ascii()),
+                "角色标签应是中文名而不是编号：{}",
+                hero
+            );
+            assert!(
+                entry.sub.starts_with(&hero),
+                "{} 的副标题应写明所属角色：{}",
+                entry.key,
+                entry.sub
+            );
+            if !heroes.contains(&hero) {
+                heroes.push(hero);
+            }
+        }
+        assert_eq!(heroes.len(), 6, "6 个角色各应有武器被动，实际：{heroes:?}");
+        assert_eq!(data.filters[0].options.len(), 6, "角色筛选应有 6 个选项");
+    }
+
+    /// 法术卡片要显示游戏内的中文说明（`skill_desc_<id>`），不再显示 `spell_x` 原始键。
+    #[test]
+    fn spell_entries_show_chinese_desc() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "spells").unwrap();
+        let with_desc = data.entries.iter().filter(|e| !e.desc.is_empty()).count();
+        assert!(
+            with_desc * 10 >= data.entries.len() * 9,
+            "九成以上法术都应有中文说明，实际 {with_desc}/{}",
+            data.entries.len()
+        );
+        for entry in &data.entries {
+            // 旧格式是 `spell_100 → obj_spell_147`，现在副标题只留关联命中行 ID。
+            assert!(
+                !entry.sub.starts_with(&entry.key) && !entry.sub.contains(" → "),
+                "{} 的副标题不该再带原始键：{}",
+                entry.key,
+                entry.sub
+            );
+        }
+        // 说明里嵌套的本地化引用（`{textHint_uSpell}` 等）必须展开；
+        // 只剩 3 条特性法术带 `{value_xxx}` —— 那是运行时数值，游戏里也没有文本。
+        let unresolved = data.entries.iter().filter(|e| e.desc.contains('{')).count();
+        assert!(
+            unresolved <= 5,
+            "有 {unresolved} 条说明没展开干净，嵌套引用可能没处理"
+        );
     }
 }

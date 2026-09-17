@@ -278,26 +278,52 @@
     if (!catalog) return;
     for (const w of catalog.weapons) {
       const key = keyOf(w);
-      const { item, cb } = buildSwitchItem(w.name, "", page.weapons.has(key), (on) => {
-        if (on) page.weapons.add(key);
-        else page.weapons.delete(key);
-        E.updateDirty();
-      });
+      // 所属角色（游戏内中文名，后端从 `heroes_<slug>` 取）显示在副标题上，
+      // 也写进 dataset 供角色筛选使用。
+      const hero = w.hero || `角色${w.h}`;
+      const { item, cb } = buildSwitchItem(
+        w.name,
+        `${hero} · 武器 ${w.w} · 被动 ${w.p}`,
+        page.weapons.has(key),
+        (on) => {
+          if (on) page.weapons.add(key);
+          else page.weapons.delete(key);
+          E.updateDirty();
+        }
+      );
       item.dataset.key = key;
+      item.dataset.hero = hero;
       grid.appendChild(item);
     }
+    fillWeaponHeroes();
     $("weaponCounter").textContent = `已解锁 ${page.weapons.size} / ${catalog.weapons.length}`;
+  }
+
+  /** 角色筛选下拉：按目录里实际出现过的角色去重填充，尽量保留当前选中值。 */
+  function fillWeaponHeroes() {
+    const sel = $("weaponFilterHero");
+    if (!sel || !catalog) return;
+    const current = sel.value;
+    const heroes = [...new Set(catalog.weapons.map((w) => w.hero || `角色${w.h}`))];
+    sel.innerHTML =
+      '<option value="">角色：全部</option>' +
+      heroes.map((h) => `<option value="${h}">${h}</option>`).join("");
+    if (heroes.includes(current)) sel.value = current;
   }
 
   function weaponFilter() {
     const q = $("weaponSearch").value.trim().toLowerCase();
+    const hero = $("weaponFilterHero") ? $("weaponFilterHero").value : "";
     document.querySelectorAll("#weaponGrid .fi").forEach((it) => {
-      it.style.display = !q || it.textContent.toLowerCase().includes(q) ? "" : "none";
+      const okQ = !q || it.textContent.toLowerCase().includes(q);
+      const okH = !hero || it.dataset.hero === hero;
+      it.style.display = okQ && okH ? "" : "none";
     });
   }
 
   function initWeapons() {
     $("weaponSearch").addEventListener("input", weaponFilter);
+    $("weaponFilterHero").addEventListener("change", weaponFilter);
     $("weaponUnlockAll").addEventListener("click", () => {
       if (!catalog) return;
       catalog.weapons.forEach((w) => page.weapons.add(keyOf(w)));

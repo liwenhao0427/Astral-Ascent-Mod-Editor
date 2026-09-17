@@ -502,10 +502,12 @@
       return visibleCards().filter((c) => c.dataset.selectable !== "0");
     }
 
+    /** 应用搜索 / 筛选，返回「可见（未被隐藏）的卡片数」。 */
     function applyFilter() {
       const m = data();
-      if (!m || !view.root) return;
+      if (!m || !view.root) return 0;
       const q = view.q.trim().toLowerCase();
+      let count = 0;
       for (const card of view.root.querySelectorAll(".mod-card")) {
         const entry = m.entries.find((e) => e.key === card.dataset.key);
         if (!entry) continue;
@@ -523,8 +525,10 @@
         }
         if (ok && view.only) ok = M.entryDirty(mid, entry.key);
         card.style.display = ok ? "" : "none";
+        if (ok) count++;
       }
       updateSel();
+      return count;
     }
 
     function updateSel() {
@@ -559,13 +563,32 @@
       if (badge) badge.textContent = m.entries.length;
     }
 
+    /**
+     * 渲染网格。
+     *
+     * 默认只渲染 PAGE_SIZE 条，其余靠「显示更多」。但搜索 / 筛选之后如果匹配到的
+     * 条目还没凑满一页，就继续放宽上限，直到所有匹配项都渲染出来 —— 否则用户
+     * 明明筛到了结果，却还得再点一次「显示更多」才能看全。
+     */
     function renderGrid() {
       const m = data();
       const grid = view.root.querySelector(".mv-grid");
       if (!m || !grid) return;
       grid.innerHTML = "";
-      const limit = Math.min(view.shown, m.entries.length);
-      for (let i = 0; i < limit; i++) grid.appendChild(buildCard(m.entries[i]));
+      const build = (from, to) => {
+        for (let i = from; i < to; i++) grid.appendChild(buildCard(m.entries[i]));
+      };
+      let limit = Math.min(view.shown, m.entries.length);
+      build(0, limit);
+      // 每轮加一页，最多 40 轮（≈4800 条），防止病态数据把界面拖死。
+      for (let guard = 0; guard < 40; guard++) {
+        const vis = applyFilter();
+        if (vis >= PAGE_SIZE || limit >= m.entries.length) break;
+        const next = Math.min(m.entries.length, limit + PAGE_SIZE);
+        build(limit, next);
+        limit = next;
+      }
+      applyFilter();
       const more = view.root.querySelector(".mv-more");
       more.innerHTML = "";
       if (m.entries.length > limit) {
@@ -575,12 +598,11 @@
           "显示更多（还有 " + (m.entries.length - limit) + " 项）"
         );
         btn.addEventListener("click", () => {
-          view.shown += PAGE_SIZE;
+          view.shown = limit + PAGE_SIZE;
           renderGrid();
         });
         more.appendChild(btn);
       }
-      applyFilter();
       updateSel();
     }
 
@@ -809,7 +831,9 @@
         sel.value = view.filters[f.id] || "";
         sel.addEventListener("change", () => {
           view.filters[f.id] = sel.value;
-          applyFilter();
+          // 走 renderGrid 而不是 applyFilter：筛选后如果匹配项不足一页，
+          // 它会自动把上限放宽，省掉一次「显示更多」。
+          renderGrid();
         });
         bar.appendChild(sel);
       }
@@ -818,7 +842,7 @@
       only.querySelector("input").checked = view.only;
       only.querySelector("input").addEventListener("change", (e) => {
         view.only = e.target.checked;
-        applyFilter();
+        renderGrid();
       });
       bar.appendChild(only);
       if (!m.info.batch) bar.appendChild(el("span", "counter mv-counter"));

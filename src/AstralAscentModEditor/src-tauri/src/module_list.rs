@@ -270,7 +270,8 @@ pub const MODULES: &[ModuleDef] = &[
         group: "战斗数值",
         title: "法术调整",
         file: "dictionary_spellbook.json",
-        desc: "每个法术的法力消耗（可批量）、参数 A/B、元素亲和、可出等级区间，以及关联命中行的基础伤害。",
+        desc: "每个法术的法力消耗（可批量）、参数 A/B、元素亲和、可出等级区间，以及关联命中行的基础伤害。\
+               卡片上显示法术的中文说明；6 个招牌法术（特性法术）没有法力消耗，不参与批量。",
         shape: Shape::Keys {
             select: Select::Spellbook,
         },
@@ -474,10 +475,13 @@ pub const MODULES: &[ModuleDef] = &[
         group: "构筑池",
         title: "赐福池",
         file: "array_levelperk.json",
-        desc: "517 条赐福的出现权重、叠加次数与依赖关系。数值本身在「赐福数值」模块里。",
+        desc: "517 条赐福的出现权重、叠加次数与依赖关系。数值本身在「赐福数值」模块里。\
+               「效果值 1」就是游戏内显示的那个数字（例如特性法术冷却减少的秒数）。",
         shape: Shape::Rows { key_col: 0 },
+        // 本地化键就是第 3 列原值（如 `uspell_cdDecrease`），**不能**再加 `uspell_` 前缀，
+        // 否则键不存在、只能退回显示原始标签。
         name: NameRule::Compose {
-            cols: &[(3, "uspell_{v}")],
+            cols: &[(3, "{v}")],
             strip_at: true,
         },
         rebuild: Rebuild::None,
