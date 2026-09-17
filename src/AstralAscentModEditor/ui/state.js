@@ -104,11 +104,26 @@
         if (!f.slot.startsWith("seg:")) continue;
         const idx = Number(f.slot.slice(4));
         if (!Number.isFinite(idx) || idx >= parts.length) continue;
+        // 只重写**用户真正改过**的段，其余段一个字节都不动。
+        //
+        // 这里曾经是「遍历所有 seg 字段、用 eff() 取值写回」，并把每段统一拼成
+        // ` v `（前后各一个空格）。后果是没动过的段也被重写、还多出空格：
+        // 段 4 `6 ` → ` 6 `、段 7 `4` → ` 4 `、段 9 `fire` → ` fire `、
+        // 段 11 `1-9` → ` 1-9 `。段 9 是**元素亲和列表**
+        // （如 `electric;ice;fire;poison;neutral`），游戏按 `;` 拆开后是精确
+        // 字符串匹配，加了首尾空格就变成 ` electric` / `neutral ` 匹配不上；
+        // 段 11 是**可出等级区间**。实测后果是这些法术在游戏里加载不出来。
+        // 对照证据：v0.7.7 的老版本只改段 2（` 2 ` → ` 0 `）、其余段原样不动，
+        // 把 203 个法术全部设成 0 费在游戏里完全正常。
+        if (!isChanged(entry, f, edit)) continue;
         const v = eff(entry, f, edit);
         // 空字符串表示「原版这一段本来就是空的」（如招牌法术的法力段），
         // 不能写回去，否则会把空段变成 `0`。
         if (v === null || v === undefined || v === "") continue;
-        parts[idx] = " " + v + " ";
+        // 保留原段自己的前后空白，只替换数值本体：原版段 2 是 ` 2 `，
+        // 改成 0 就该写成 ` 0 `，而不是把格式也一起改掉。
+        const raw = parts[idx];
+        parts[idx] = raw.match(/^\s*/)[0] + v + raw.match(/\s*$/)[0];
       }
       return parts.join("|");
     }
@@ -149,11 +164,13 @@
     }
     if (m.rebuild === "tierChance") {
       // `90;4;0;6` —— 四个稀有度各占一段，按原分隔符（分号，无空格）拼回。
+      // 与 spellbook 同理：只重写真正改过的档位，没动的档位原样保留。
       const parts = String(entry.raw || "").split(";");
       for (const f of entry.fields) {
         if (!f.slot.startsWith("seg:")) continue;
         const idx = Number(f.slot.slice(4));
         if (!Number.isFinite(idx) || idx >= parts.length) continue;
+        if (!isChanged(entry, f, edit)) continue;
         const v = eff(entry, f, edit);
         if (v === null || v === undefined) continue;
         parts[idx] = String(v);

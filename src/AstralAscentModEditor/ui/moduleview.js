@@ -718,9 +718,6 @@
       // `all:<后缀>` 是合成的「全部档位」选项，展开成该条目所有同后缀档位字段。
       const allSuffix = fieldId.startsWith("all:") ? fieldId.slice(4) : "";
       let count = 0;
-      // 法力消耗的下限是 1（引擎按离散键查表），填 0 的法术在游戏里会加载不出来。
-      // 用户要求**不拦截**，所以照常写入，只把风险在写入后说清楚。
-      let manaZero = 0;
       for (const key of M.selOf(mid)) {
         const entry = M.entryOf(mid, key);
         if (!entry) continue;
@@ -733,7 +730,6 @@
             M.setEdit(mid, key, f.id, null);
           } else if (mode === "set") {
             M.setEdit(mid, key, f.id, factor);
-            if (factor === 0 && m.rebuild === "spellbook" && f.id === "mana") manaZero++;
           } else {
             const base = M.num(M.eff(entry, f, M.editOf(mid, key)));
             if (base === null) continue;
@@ -749,16 +745,6 @@
       }
       renderGrid();
       E.updateDirty();
-      if (manaZero) {
-        // 写进去了，但把后果说清楚：这比默默拦住更有用 —— 用户可能就是想拿 0 试试。
-        E.toast(
-          "已把 " + manaZero + " 个法术的法力消耗设为 0。注意：法力下限是 1，" +
-            "填 0 的法术在游戏里会加载不出来（表现为该法术消失），建议改成 1。",
-          "bad",
-          8000
-        );
-        return;
-      }
       E.toast((mode === "reset" ? "已恢复原版 " : "已处理 ") + count + " 项");
     }
 

@@ -69,7 +69,7 @@
   }
 
   let toastTimer = null;
-  /** 浮层提示。`ms` 可加长显示时间 —— 较长的风险说明（如「法力填 0 会加载不出来」）需要更多阅读时间。 */
+  /** 浮层提示。`ms` 可加长显示时间，供需要多读两眼的说明文案使用（默认 3600ms）。 */
   function toast(text, kind, ms) {
     const el = $("toast");
     el.textContent = text;
