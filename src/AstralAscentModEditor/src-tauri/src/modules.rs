@@ -135,6 +135,8 @@ fn rebuild_name(rebuild: Rebuild) -> &'static str {
         Rebuild::StartValues => "startValues",
         Rebuild::Arsenal => "arsenal",
         Rebuild::PriceList => "prices",
+        Rebuild::TierChance => "tierChance",
+        Rebuild::LevelRange => "levelRange",
     }
 }
 
@@ -181,6 +183,9 @@ pub fn select_key(select: Select, key: &str) -> bool {
         Select::RegisterTelescope => key.starts_with("telescope_"),
         Select::RegisterMalice => key.starts_with("malice_"),
         Select::RegisterPassive => key.starts_with("passive_"),
+        Select::SpellChance => crate::module_chance::SPELL_CHANCE_KEYS
+            .iter()
+            .any(|(k, _)| *k == key),
     }
 }
 
@@ -205,6 +210,32 @@ pub fn list_modules(game_dir: &Path) -> Vec<ModuleInfo> {
 
 fn count_entries(game_dir: &Path, def: &ModuleDef) -> Result<usize, String> {
     let root = backup::load_source(game_dir, def.file)?;
+
+    // 概率表的条目是「一整串分号分隔的文本」，按行 / 按数值统计都会得到 0，
+    // 必须按键统计。
+    if def.rebuild == Rebuild::TierChance {
+        let Some(prefix) = crate::module_chance::tier_chance_prefix(def.id) else {
+            return Ok(0);
+        };
+        return Ok(root
+            .get("data")
+            .and_then(|d| d.as_object())
+            .map(|m| m.keys().filter(|k| k.starts_with(prefix)).count())
+            .unwrap_or(0));
+    }
+    if def.rebuild == Rebuild::LevelRange {
+        return Ok(root
+            .get("data")
+            .and_then(|d| d.as_object())
+            .map(|m| {
+                crate::module_chance::SPELL_LEVEL_KEYS
+                    .iter()
+                    .filter(|(k, _)| m.contains_key(*k))
+                    .count()
+            })
+            .unwrap_or(0));
+    }
+
     Ok(match def.shape {
         Shape::Rows { key_col } => {
             let rows = row_count(&root);
@@ -597,5 +628,76 @@ mod tests {
                 entry.name
             );
         }
+    }
+
+    /// 法术名必须取官方本地化（`skill_name_<数字>`），不能退化成「法术 · 57」这种编号；
+    /// 且每个法术都要有可批量的法力消耗输入项（招牌法术原版该段为空，也要能改）。
+    #[test]
+    fn spell_names_are_localized() {
+        let Some(dir) = game() else { return };
+        let loca =
+            backup::load_source(dir, "dictionary_localisation_chinese_simplified.json").unwrap();
+        let map = loca.get("data").and_then(|d| d.as_object()).unwrap();
+
+        let data = list_module(dir, "spells").unwrap();
+        assert!(data.entries.len() > 200, "法术条目偏少：{}", data.entries.len());
+        for entry in &data.entries {
+            let id = entry.key.strip_prefix("spell_").unwrap_or(&entry.key);
+            let key = format!("skill_name_{id}");
+            assert!(
+                map.get(&key).and_then(|v| v.as_str()).is_some(),
+                "{} 缺少本地化键 {key}",
+                entry.key
+            );
+            assert_ne!(
+                entry.name,
+                format!("法术 · {id}"),
+                "{} 的名称退化成了规则化翻译",
+                entry.key
+            );
+            let mana = entry
+                .fields
+                .iter()
+                .find(|f| f.id == "mana")
+                .unwrap_or_else(|| panic!("{} 缺少法力消耗字段", entry.key));
+            assert!(
+                mana.inline && mana.batch,
+                "{} 的法力消耗应能在卡片上直接编辑并批量",
+                entry.key
+            );
+        }
+    }
+
+    /// 概率表要按稀有度拆成 4 个可批量字段，法术等级区间拆成最低 / 最高两个。
+    #[test]
+    fn chance_tables_split() {
+        let Some(dir) = game() else { return };
+
+        for id in ["chance_aura", "chance_gambit"] {
+            let data = list_module(dir, id).unwrap();
+            assert_eq!(data.entries.len(), 6, "{id} 应有 6 个世界");
+            assert!(data.info.batch, "{id} 应支持批量");
+            assert_eq!(data.rebuild, "tierChance", "{id} 的重建方式不对");
+            for entry in &data.entries {
+                assert_eq!(entry.fields.len(), 4, "{} 应有 4 个稀有度字段", entry.key);
+                assert!(
+                    entry.fields.iter().all(|f| f.inline && f.batch),
+                    "{} 的稀有度字段应可直接编辑且可批量",
+                    entry.key
+                );
+                let raw = entry.raw.clone().unwrap_or_default();
+                assert_eq!(raw.split(';').count(), 4, "{} 原串应有 4 段：{raw}", entry.key);
+            }
+        }
+
+        let levels = list_module(dir, "spell_level").unwrap();
+        assert_eq!(levels.entries.len(), 12, "掉落 / 黄道 / 日月各 4 个世界");
+        for entry in &levels.entries {
+            let ids: Vec<&str> = entry.fields.iter().map(|f| f.id.as_str()).collect();
+            assert_eq!(ids, vec!["min", "max"], "{} 应拆成最低 / 最高等级", entry.key);
+        }
+
+        let spells = list_module(dir, "chance_spell").unwrap();
+        assert_eq!(spells.entries.len(), 6, "6 个与法术出现相关的全局键");
     }
 }

@@ -36,12 +36,13 @@
       <button class="nav-item" data-view="catalysts">出门催化</button>
       <button class="nav-item" data-view="botanist">植物商人</button>
       <button class="nav-item" data-view="auras">光环池</button>
+      <button class="nav-item" data-view="chance">概率</button>
       <button class="nav-item" data-view="other">其他</button>
       <div class="nav-section">工具</div>
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v0.9.0</div>
+       <div class="nav-note">v1.0.0</div>
     </nav>
 
     <main class="content">
@@ -186,6 +187,11 @@
         <div id="auraHost"></div>
       </section>
 
+      <!-- ════════ 概率（按稀有度调出现概率，内容由 chance.js 渲染） ════════ -->
+      <section class="view" id="view-chance">
+        <div id="chanceHost"></div>
+      </section>
+
       <!-- ════════ 其他（24 个模块，卡片形式，点开就地展开） ════════ -->
       <section class="view" id="view-other">
         <div id="otherHost"></div>
@@ -239,11 +245,12 @@
             页面说明：<b>初始配置</b>是开局数值（常用数值 / 角色起始法术与光环 / 等级曲线 / 全局数值 /
             太阳碎片奖励）；<b>快速开关</b>是社区 Mod 的整体功能；<b>武器解锁 / 法术调整 / 房间管理 /
             附魔编辑 / 出门催化 / 植物商人</b>把社区 Mod 的改动拆成可自由组合的条目；
-            <b>光环池</b>是 416 个光环的出现权重与档位；<b>其他</b>收纳剩下的 24 个数据表，
+            <b>光环池</b>是 416 个光环的出现权重与档位；<b>概率</b>按稀有度调配光环 / 附魔的出现百分比，
+            并给出法术的等级区间与出现概率；<b>其他</b>收纳剩下的数据表，
             每个一张卡片，点开即可编辑（这些表没有官方说明，改动前建议先备份）。<br />
             所有改动统一由底部「应用修改」写入，取消编辑的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v0.9.0。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v1.0.0。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>

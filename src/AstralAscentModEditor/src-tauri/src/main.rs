@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod features;
 mod game_data;
+mod module_chance;
 mod module_list;
 mod module_names;
 mod module_specs;

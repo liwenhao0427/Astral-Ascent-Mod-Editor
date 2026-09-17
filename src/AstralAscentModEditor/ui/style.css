@@ -458,6 +458,9 @@ html, body {
 /* ── 通用模块视图（moduleview.js） ────────────────────────── */
 .mv-holder { display: block; }
 .mv-body { display: block; }
+/* 折叠卡片靠 body.hidden 收起内容；作者样式里的 display:block 会盖掉 UA 的
+   [hidden]{display:none}，必须显式声明，否则「收起」点了没反应。 */
+.mv-body[hidden] { display: none; }
 .mv-more { display: flex; justify-content: center; margin-top: 12px; }
 .mv-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
 .mv-grouphead {

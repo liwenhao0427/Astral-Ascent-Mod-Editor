@@ -43,10 +43,13 @@
   // ── 搜索下拉（法术 / 光环 ID 选择） ──────────────────────
   //
   // 值始终是数字 ID；显示的是本地化名称。支持：
-  //   · 点开看全部候选（上限 200 条，其余靠输入收窄）
+  //   · 点开看候选（一次最多列 SS_LIMIT 条，其余靠输入收窄）
+  //   · **输入时立刻按已输入文本刷新候选**（清空则回到全部候选）
   //   · 按名称片段或 ID 过滤
   //   · 直接输入纯数字 ID
   //   · 输入的名称完全匹配时按名称落值
+  const SS_LIMIT = 20;
+
   function searchSelect(items, value, onChange) {
     const wrap = el("div", "ss");
     const input = el("input", "ss-input");
@@ -67,10 +70,9 @@
       input.value = label(current);
     }
     function showPanel() {
-      if (opened) return;
       opened = true;
-      renderPanel();
       panel.hidden = false;
+      renderPanel();
     }
     function hidePanel() {
       opened = false;
@@ -92,7 +94,7 @@
         panel.appendChild(el("div", "ss-empty", "没有匹配项；可直接填数字 ID"));
         return;
       }
-      for (const it of list.slice(0, 200)) {
+      for (const it of list.slice(0, SS_LIMIT)) {
         const row = el("div", "ss-item" + (Number(it.id) === current ? " on" : ""));
         row.innerHTML = '<span class="ss-name"></span><span class="ss-id mono"></span>';
         row.querySelector(".ss-name").textContent = it.name;
@@ -104,9 +106,13 @@
         });
         panel.appendChild(row);
       }
-      if (list.length > 200) {
+      if (list.length > SS_LIMIT) {
         panel.appendChild(
-          el("div", "ss-empty", "还有 " + (list.length - 200) + " 项，继续输入以缩小范围")
+          el(
+            "div",
+            "ss-empty",
+            "共 " + list.length + " 项，仅显示前 " + SS_LIMIT + " 项；继续输入以缩小范围"
+          )
         );
       }
     }
@@ -115,7 +121,12 @@
       input.select();
       showPanel();
     });
-    input.addEventListener("input", showPanel);
+    // 关键：输入即重画候选。原实现走 showPanel()，而它在面板已展开时会提前返回，
+    // 于是「打了字但候选列表不动」——必须每次输入都重新渲染。
+    input.addEventListener("input", () => {
+      if (!opened) showPanel();
+      else renderPanel();
+    });
     input.addEventListener("blur", () => {
       const text = input.value.trim();
       const hit = items.find((it) => it.name === text);
@@ -238,7 +249,10 @@
           })
         );
         const orig = el("span", "m-orig mono");
-        orig.textContent = "原版 " + String(f.original);
+        const original = f.original === null || f.original === undefined || f.original === ""
+          ? "（空）"
+          : String(f.original);
+        orig.textContent = "原版 " + original;
         row.appendChild(orig);
         body.appendChild(row);
       }
@@ -414,6 +428,9 @@
         const pick = el("label", "mod-pick");
         const cb = el("input");
         cb.type = "checkbox";
+        // 必须有 pick 类：全选 / 反选 / 清空要靠 `.pick` 找回卡片上的勾选框
+        // 才能同步视觉状态（旧附魔页同样用 .pick）。
+        cb.className = "pick";
         cb.checked = M.selOf(mid).has(entry.key);
         cb.addEventListener("change", () => {
           const set = M.selOf(mid);
@@ -493,6 +510,12 @@
       const m = data();
       if (!m || !view.root) return;
       const set = M.selOf(mid);
+      // 先把卡片上的勾选框同步成选择集的真实状态：全选 / 反选 / 清空 / 筛选
+      // 都会改集合而不直接动 DOM，只更新计数会让用户以为没生效。
+      view.root.querySelectorAll(".mod-card").forEach((card) => {
+        const cb = card.querySelector(".pick");
+        if (cb) cb.checked = set.has(card.dataset.key);
+      });
       const vis = visibleCards().map((c) => c.dataset.key);
       const selCount = view.root.querySelector(".mv-selcount");
       if (selCount) selCount.textContent = "已选 " + set.size + " 项";
@@ -535,18 +558,46 @@
       updateSel();
     }
 
+    /**
+     * 批量字段下拉的候选项。
+     *
+     * 普通字段直接取 id / label。像「太阳碎片奖励」「出门催化」这种
+     * 「第 N 档 xxx」的多档字段，额外合成一个 `all:<后缀>` 选项
+     * （显示成「全部档位 · xxx」），放在最前面作为默认值，
+     * 这样一次就能把该条目的所有档位设成同一个值。
+     */
     function batchFields() {
       const m = data();
       if (!m) return [];
       const seen = [];
+      const tiers = new Map(); // 档位后缀 -> { label, count }
       for (const entry of m.entries) {
         for (const f of entry.fields) {
           if (!f.batch) continue;
-          if (!seen.some((x) => x.id === f.id)) seen.push({ id: f.id, label: f.label });
+          if (seen.length < 24 && !seen.some((x) => x.id === f.id)) {
+            seen.push({ id: f.id, label: f.label });
+          }
+          const mm = /^t\d+_(.+)$/.exec(f.id);
+          if (!mm) continue;
+          const suffix = mm[1];
+          const item = tiers.get(suffix) || {
+            label: f.label.replace(/^第\s*\d+\s*档\s*/, ""),
+            count: 0,
+          };
+          item.count++;
+          tiers.set(suffix, item);
         }
-        if (seen.length > 12) break;
       }
-      return seen;
+      const all = [...tiers.entries()]
+        .filter(([, t]) => t.count > 1)
+        .map(([suffix, t]) => ({ id: "all:" + suffix, label: "全部档位 · " + t.label }));
+      return all.concat(seen);
+    }
+
+    /** `t3_reward` 这类多档字段是否命中 `all:reward` 合成选项。 */
+    function tierMatches(fieldId, suffix) {
+      const mm = /^t\d+_(.+)$/.exec(fieldId);
+      return !!mm && mm[1] === suffix;
     }
 
     function bulkApply(mode) {
@@ -559,20 +610,31 @@
         E.toast("请先填写批量数值", "bad");
         return;
       }
+      // `all:<后缀>` 是合成的「全部档位」选项，展开成该条目所有同后缀档位字段。
+      const allSuffix = fieldId.startsWith("all:") ? fieldId.slice(4) : "";
       let count = 0;
       for (const key of M.selOf(mid)) {
         const entry = M.entryOf(mid, key);
         if (!entry) continue;
-        const f = entry.fields.find((x) => x.id === fieldId && x.batch);
-        if (!f) continue;
-        if (mode === "reset") {
-          M.setEdit(mid, key, fieldId, null);
-        } else if (mode === "set") {
-          M.setEdit(mid, key, fieldId, factor);
-        } else {
-          const base = M.num(M.eff(entry, f, M.editOf(mid, key)));
-          if (base === null) continue;
-          M.setEdit(mid, key, fieldId, f.kind === "int" ? Math.round(base * factor) : base * factor);
+        const targets = entry.fields.filter((x) =>
+          x.batch && (allSuffix ? tierMatches(x.id, allSuffix) : x.id === fieldId)
+        );
+        if (!targets.length) continue;
+        for (const f of targets) {
+          if (mode === "reset") {
+            M.setEdit(mid, key, f.id, null);
+          } else if (mode === "set") {
+            M.setEdit(mid, key, f.id, factor);
+          } else {
+            const base = M.num(M.eff(entry, f, M.editOf(mid, key)));
+            if (base === null) continue;
+            M.setEdit(
+              mid,
+              key,
+              f.id,
+              f.kind === "int" ? Math.round(base * factor) : base * factor
+            );
+          }
         }
         count++;
       }
@@ -611,8 +673,6 @@
         for (const card of visibleCards()) {
           if (e.target.checked) set.add(card.dataset.key);
           else set.delete(card.dataset.key);
-          const cb = card.querySelector(".pick");
-          if (cb) cb.checked = e.target.checked;
         }
         updateSel();
       });
@@ -622,16 +682,11 @@
           const k = card.dataset.key;
           if (set.has(k)) set.delete(k);
           else set.add(k);
-          const cb = card.querySelector(".pick");
-          if (cb) cb.checked = set.has(k);
         }
         updateSel();
       });
       bar.querySelector(".mv-checknone").addEventListener("click", () => {
         M.selOf(mid).clear();
-        if (view.root) {
-          view.root.querySelectorAll(".pick").forEach((cb) => (cb.checked = false));
-        }
         updateSel();
       });
       bar.querySelector(".mv-bulk-set").addEventListener("click", () => bulkApply("set"));

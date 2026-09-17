@@ -105,7 +105,9 @@
         const idx = Number(f.slot.slice(4));
         if (!Number.isFinite(idx) || idx >= parts.length) continue;
         const v = eff(entry, f, edit);
-        if (v === null || v === undefined) continue;
+        // 空字符串表示「原版这一段本来就是空的」（如招牌法术的法力段），
+        // 不能写回去，否则会把空段变成 `0`。
+        if (v === null || v === undefined || v === "") continue;
         parts[idx] = " " + v + " ";
       }
       return parts.join("|");
@@ -145,6 +147,31 @@
       tiers.sort((a, b) => a[0] - b[0]);
       return tiers.map(([, f]) => String(eff(entry, f, edit))).join("*");
     }
+    if (m.rebuild === "tierChance") {
+      // `90;4;0;6` —— 四个稀有度各占一段，按原分隔符（分号，无空格）拼回。
+      const parts = String(entry.raw || "").split(";");
+      for (const f of entry.fields) {
+        if (!f.slot.startsWith("seg:")) continue;
+        const idx = Number(f.slot.slice(4));
+        if (!Number.isFinite(idx) || idx >= parts.length) continue;
+        const v = eff(entry, f, edit);
+        if (v === null || v === undefined) continue;
+        parts[idx] = String(v);
+      }
+      return parts.join(";");
+    }
+    if (m.rebuild === "levelRange") {
+      // 原版有的是 `3-7`，有的只是单个数字；保持原格式，别把 `0-0` 写成 `0`。
+      const raw = String(entry.raw || "");
+      const pick = (id) => {
+        const f = entry.fields.find((x) => x.id === id);
+        return f ? eff(entry, f, edit) : null;
+      };
+      const lo = pick("min");
+      const hi = pick("max");
+      if (lo === null || lo === undefined) return raw;
+      return raw.includes("-") ? lo + "-" + (hi === null ? lo : hi) : String(lo);
+    }
     return null;
   }
 
@@ -173,13 +200,18 @@
         const touched = entry.fields.filter((f) => isChanged(entry, f, edit));
         if (!touched.length) continue;
 
-        // 复合字符串模块（法术书 / 水豚 / 各档价格）：带 slot 的字段同属一条字符串，
-        // 合并成一条「整串写入」；不带 slot 的字段（法术关联的命中行伤害）仍按各自单元格单独写。
+        // 复合字符串模块（法术书 / 水豚 / 各档价格 / 概率表 / 等级区间）：带 slot 的
+        // 字段同属一条字符串，合并成一条「整串写入」；不带 slot 的字段（法术关联的
+        // 命中行伤害）仍按各自单元格单独写。
         //
         // 注意：虚空催化虽然也有 slot，但每个字段指向**不同的列**，必须逐个写，
         // 否则改动会丢失（只写了 Progression token 而没写价格 / 数值列）。
         const composite =
-          m.rebuild === "spellbook" || m.rebuild === "capybara" || m.rebuild === "prices";
+          m.rebuild === "spellbook" ||
+          m.rebuild === "capybara" ||
+          m.rebuild === "prices" ||
+          m.rebuild === "tierChance" ||
+          m.rebuild === "levelRange";
         const compositeFields = composite ? touched.filter((f) => f.slot) : [];
         const plainFields = touched.filter((f) => !compositeFields.includes(f));
 

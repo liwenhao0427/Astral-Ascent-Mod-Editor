@@ -745,6 +745,70 @@ pub const MODULES: &[ModuleDef] = &[
             num("dif6", "难度 6 权重", 5, FieldKind::Float, true, ""),
         ],
     },
+
+    // ── 概率与稀有度 ────────────────────────────────────────
+    //
+    // 需求：单独一个「概率」tab，按稀有度调整光环 / 法术 / 附魔的出现概率。
+    //
+    // 结论（见 `module_chance.rs` 的模块文档）：
+    //   · 光环与附魔有官方稀有度概率表 `*_tierLootChance_wN = 90;4;0;6`，
+    //     直接改它最精确，因此这两个模块是「按稀有度批量改权重」而不是
+    //     用植物商人的「稀有度提升！」（那是运行时把普通概率换成稀有概率的加成）。
+    //   · 法术没有稀有度权重表，只能用「等级区间 + 出现概率」近似表达。
+    ModuleDef {
+        id: "chance_aura",
+        group: "概率与稀有度",
+        title: "光环稀有度概率",
+        file: "dictionary_globalvalues.json",
+        desc: "每个世界里光环按稀有度抽取的百分比，一行四个数，顺序是 普通 / 英雄 / 神话 / 星体。\
+               想更容易出高稀有度光环就把后面的数调大；四格之和按 100 理解即可。",
+        shape: Shape::Rows { key_col: 0 },
+        name: NameRule::Raw,
+        rebuild: Rebuild::TierChance,
+        filters: &[],
+        fields: &[],
+    },
+    ModuleDef {
+        id: "chance_gambit",
+        group: "概率与稀有度",
+        title: "附魔稀有度概率",
+        file: "dictionary_globalvalues.json",
+        desc: "每个世界里附魔（策略）按稀有度抽取的百分比，格式与光环那一组相同。\
+               附魔的单个物品权重在「附魔编辑」页，这里是按稀有度整体调配。",
+        shape: Shape::Rows { key_col: 0 },
+        name: NameRule::Raw,
+        rebuild: Rebuild::TierChance,
+        filters: &[],
+        fields: &[],
+    },
+    ModuleDef {
+        id: "chance_spell",
+        group: "概率与稀有度",
+        title: "法术出现概率",
+        file: "dictionary_globalvalues.json",
+        desc: "与法术出现相关的几个全局概率：房间结算掉落、地图生成法术房、\
+               每世界掉落上限、商店各档法术的出现概率。",
+        shape: Shape::Keys {
+            select: Select::SpellChance,
+        },
+        name: NameRule::Fixed(crate::module_chance::SPELL_CHANCE_KEYS),
+        rebuild: Rebuild::None,
+        filters: &[],
+        fields: &[num("value", "数值", 0, FieldKind::Float, true, "0 = 不再出现；1 = 必定")],
+    },
+    ModuleDef {
+        id: "spell_level",
+        group: "概率与稀有度",
+        title: "法术等级区间",
+        file: "dictionary_globalvalues.json",
+        desc: "法术**没有**按稀有度的抽取权重表，能不能出某种法术由它的等级区间决定；\
+               这里按世界设置掉落 / 黄道 / 日月三个来源的法术等级范围。",
+        shape: Shape::Rows { key_col: 0 },
+        name: NameRule::Fixed(crate::module_chance::SPELL_LEVEL_KEYS),
+        rebuild: Rebuild::LevelRange,
+        filters: &[],
+        fields: &[],
+    },
 ];
 
 /// 全局数值模块的「类别」归类（供筛选器使用）。
@@ -814,6 +878,10 @@ const HOMES: &[(&str, &str)] = &[
     ("spells", "spells"),
     ("botanist", "botanist"),
     ("auras", "auras"),
+    ("chance_aura", "chance"),
+    ("chance_gambit", "chance"),
+    ("chance_spell", "chance"),
+    ("spell_level", "chance"),
 ];
 
 pub fn module_home(id: &str) -> &'static str {

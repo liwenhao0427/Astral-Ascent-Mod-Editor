@@ -37,6 +37,9 @@ pub enum Select {
     RegisterMalice,
     /// 被动数值（`passive_*`）
     RegisterPassive,
+    /// 法术出现概率（商店各稀有度法术概率、房间结算掉法术概率等），
+    /// 由 [`crate::modules::SPELL_CHANCE_KEYS`] 显式列出。
+    SpellChance,
 }
 
 /// 中文名解析规则。
@@ -75,6 +78,12 @@ pub enum Rebuild {
     Arsenal,
     /// `array_botanist.json`：各档价格是一串 `100*500*1000`，按档拆成独立字段后可分别编辑。
     PriceList,
+    /// `dictionary_globalvalues.json` 的 `xxx_tierLootChance_wN = 90;4;0;6`：
+    /// 按 `;` 拆成「普通 / 英雄 / 神话 / 星体」四个概率字段。
+    TierChance,
+    /// `dictionary_globalvalues.json` 的 `xxx_wN = 3-7`（也可能是单个数字）：
+    /// 拆成「最低等级 / 最高等级」两个字段。
+    LevelRange,
 }
 
 /// 可编辑字段。
@@ -134,15 +143,21 @@ pub struct ModuleDef {
 impl ModuleDef {
     /// 是否允许批量设置。
     ///
-    /// 复合字符串模块（法术书 / 水豚 / 催化 / 武器被动）的批量能力由提取阶段
-    /// 给出的字段决定，这里按重建类型保守判断；起始属性与价格档位不支持批量。
+    /// 复合字符串模块（法术书 / 水豚 / 催化 / 武器被动 / 概率表）的批量能力
+    /// 由提取阶段给出的字段决定，这里按重建类型保守判断；
+    /// 起始属性与价格档位不支持批量。
     pub fn has_batch(&self) -> bool {
         if self.fields.iter().any(|f| f.batch) {
             return true;
         }
         matches!(
             self.rebuild,
-            Rebuild::Spellbook | Rebuild::Capybara | Rebuild::Catalyst | Rebuild::Arsenal
+            Rebuild::Spellbook
+                | Rebuild::Capybara
+                | Rebuild::Catalyst
+                | Rebuild::Arsenal
+                | Rebuild::TierChance
+                | Rebuild::LevelRange
         )
     }
 }

@@ -31,6 +31,9 @@ pub fn extract(
         Rebuild::StartValues => Ok(extract_start_values(def, root, namer)),
         Rebuild::Arsenal => Ok(extract_arsenal(def, root, namer)),
         Rebuild::PriceList => Ok(extract_botanist(def, root, namer)),
+        // 概率页的两个模块逻辑独立、键名固定，实现放在 `module_chance`，这里只转发。
+        Rebuild::TierChance => Ok(crate::module_chance::extract_tier_chance(def, root)),
+        Rebuild::LevelRange => Ok(crate::module_chance::extract_level_range(def, root)),
         Rebuild::None => Err("普通模块不应走特殊提取".to_string()),
     }
 }
@@ -115,7 +118,11 @@ fn extract_spellbook(
     });
 
     keys.into_iter()
-        .map(|key| {
+        .filter_map(|key| {
+            // 字典键是 `spell_57`，而本地化键用的是**纯数字 ID**（`skill_name_57`）。
+            // 早先误拼成 `skill_name_spell_57` 取不到文本，退回规则化翻译，
+            // 界面上就只剩「法术 · 57」这种编号，必须取数字部分。
+            let id = key.strip_prefix("spell_").unwrap_or(key).to_string();
             let raw = map.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let segs: Vec<&str> = raw.split('|').collect();
             let seg = |i: usize| -> String {
@@ -124,32 +131,45 @@ fn extract_spellbook(
             let mut fields = Vec::new();
             let pointer = format!("/data/{key}");
 
+            // 法力是唯一可批量的字段，直接在卡片上给输入框，省去逐条开弹窗。
+            //
+            // 注意：6 个招牌法术（`spell_1`~`spell_6`）的法力段本来就是空的，
+            // 早先直接 `continue` 掉，导致这些法术在页面上完全没有法力调整项；
+            // 现在一律生成字段。原版为空时保留空字符串（而不是伪造 0），
+            // 这样只要用户没动它，整串重建就不会把空段写成 `0`。
             let mana = seg(SEG_MANA);
-            if let Ok(v) = mana.parse::<f64>() {
-                let mut f = slot_field(
-                    def,
-                    "mana",
-                    "法力消耗",
-                    def.file,
-                    pointer.clone(),
-                    Value::from(v),
-                    "int",
-                    true,
-                    "原版多为 1-3",
-                    &format!("seg:{SEG_MANA}"),
-                );
-                // 法力是唯一可批量的字段，直接在卡片上给输入框，省去逐条开弹窗。
-                f.inline = true;
-                fields.push(f);
-            }
-            for (id, label, idx, hint) in [
+            let mana_empty = mana.is_empty();
+            let mana_hint = if mana_empty {
+                "原版此段为空（不能通过商店获得）；填入数值后才会生效"
+            } else {
+                "原版多为 1-3"
+            };
+            let mana_value = match mana.parse::<f64>() {
+                Ok(v) => Value::from(v),
+                Err(_) => Value::String(String::new()),
+            };
+            let mut f = slot_field(
+                def,
+                "mana",
+                "法力消耗",
+                def.file,
+                pointer.clone(),
+                mana_value,
+                "int",
+                true,
+                mana_hint,
+                &format!("seg:{SEG_MANA}"),
+            );
+            f.inline = true;
+            fields.push(f);
+            for (id_field, label, idx, hint) in [
                 ("param_a", "参数 A", SEG_PARAM_A, "含义随法术而异，改动前请先备份"),
                 ("param_b", "参数 B", SEG_PARAM_B, "含义随法术而异，改动前请先备份"),
             ] {
                 if let Ok(v) = seg(idx).parse::<f64>() {
                     fields.push(slot_field(
                         def,
-                        id,
+                        id_field,
                         label,
                         def.file,
                         pointer.clone(),
@@ -224,19 +244,25 @@ fn extract_spellbook(
                 }
             }
 
-            let name = namer
-                .text(&format!("skill_name_{key}"))
-                .map(|t| one_line(&t))
-                .unwrap_or_else(|| one_line(&namer.derived(key)));
+            // 名称一律取官方本地化；连本地化都没有的条目（如 `spell_0` 这种占位行）
+            // 直接丢弃，避免列表里出现一条只有编号、什么都改不了的空白卡片。
+            let name = match namer.text(&format!("skill_name_{id}")) {
+                Some(text) => one_line(&text),
+                None => return None,
+            };
 
-            EntryOut {
+            // 元素筛选器给的是单个元素名，而这一段是 `electric;ice;fire;poison;neutral`
+            // 这样的列表，取首个片段才能和筛选选项对上（与 FilterSrc::ColToken 同规则）。
+            let element_tag = element.split(';').next().unwrap_or("").trim().to_string();
+
+            Some(EntryOut {
                 key: key.clone(),
                 name,
                 sub,
-                tags: vec![element],
+                tags: vec![element_tag],
                 fields,
                 raw: Some(raw),
-            }
+            })
         })
         .collect()
 }
