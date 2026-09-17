@@ -2,11 +2,15 @@
 //!
 //! 位置只有两种：
 //! - `Dict(key)`：Construct `c2dictionary` 的 `data.<key>`
-//! - `Cell(row, col)`：Construct `c2array` 的 `data[row][col][0]`
+//! - `Cell(col, row)`：Construct `c2array` 的 `data[列][行][0]`
+//!
+//! ⚠️ `c2array` 的 `data` 是**列优先**的（`data[列][行][单元格]`），
+//! 所以第一个字段是列号、第二个才是行号。第 0 行是表头，数据从第 1 行开始。
 
 #[derive(Clone, Copy)]
 pub enum Loc {
     Dict(&'static str),
+    /// (列号, 行号)：对应 `data[列][行][0]`。
     Cell(usize, usize),
 }
 
@@ -181,11 +185,11 @@ pub fn find(id: &str) -> Option<&'static ParamDef> {
 
 /// 参数位置对应的 JSON Pointer，用于 diff 展示与冲突比对。
 ///
-/// 注意 c2array 的 `data` 是「列优先」存储（`data[col][row][cell]`），
-/// 所以 `Cell(row, col)` 映射成 `/data/{col}/{row}/0`。
+/// `c2array` 的 `data` 是列优先存储（`data[列][行][单元格]`），
+/// 所以 `Cell(col, row)` 映射成 `/data/{col}/{row}/0`。
 pub fn pointer_of(def: &ParamDef) -> String {
     match def.loc {
         Loc::Dict(key) => format!("/data/{key}"),
-        Loc::Cell(row, col) => format!("/data/{col}/{row}/0"),
+        Loc::Cell(col, row) => format!("/data/{col}/{row}/0"),
     }
 }

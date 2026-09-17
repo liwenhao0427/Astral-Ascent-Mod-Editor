@@ -34,11 +34,14 @@
       <button class="nav-item" data-view="enchants">附魔编辑</button>
       <button class="nav-item" data-view="catalysts">出门催化</button>
       <button class="nav-item" data-view="botanist">植物商人</button>
+      <div class="nav-section">数据模块</div>
+      <div id="moduleNav"></div>
+      <div class="nav-section">其它</div>
       <button class="nav-item" data-view="values">基础数值</button>
       <button class="nav-item" data-view="backup">备份与还原</button>
       <button class="nav-item" data-view="settings">设置</button>
       <div class="nav-spacer"></div>
-       <div class="nav-note">v0.7.7</div>
+       <div class="nav-note">v0.8.0</div>
     </nav>
 
     <main class="content">
@@ -227,6 +230,40 @@
         <div id="paramsContainer"></div>
       </section>
 
+      <!-- ════════ 数据模块（每个模块一个 tab，通用渲染） ════════ -->
+      <section class="view" id="view-module">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="moduleTitle">数据模块</h2>
+            <span class="module-file mono" id="moduleFile"></span>
+            <button class="btn sm ghost module-diff-button" id="moduleDiff">查看差异</button>
+            <button class="btn sm ghost" id="moduleResetAll">全部还原</button>
+          </div>
+          <p class="hint" id="moduleDesc"></p>
+          <div class="toolbar">
+            <input class="search-input" id="moduleSearch" placeholder="搜索：中文名 / 编号 / 内部键…">
+            <span class="filter-row" id="moduleFilters"></span>
+            <label class="check-label"><input type="checkbox" id="moduleOnlyMod">只看已修改</label>
+            <span class="counter" id="moduleCounter"></span>
+          </div>
+          <div class="bulk-bar" id="moduleBulkBar">
+            <label class="check-label"><input type="checkbox" id="moduleCheckAll">全选（可见）</label>
+            <button class="btn sm ghost" id="moduleInvert">反选</button>
+            <button class="btn sm ghost" id="moduleCheckNone">清空</button>
+            <span class="bulk-count" id="moduleSelCount">已选 0 项</span>
+            <span class="bulk-sep"></span>
+            <label class="bulk-label">批量设置</label>
+            <select class="num-input" id="moduleBulkField"></select>
+            <input class="num-input" type="number" id="moduleBulkValue" placeholder="数值">
+            <button class="btn sm" id="moduleBulkSet">设为该值</button>
+            <button class="btn sm" id="moduleBulkMul">按倍率</button>
+            <button class="btn sm ghost" id="moduleBulkReset">恢复原版</button>
+          </div>
+          <div class="mod-grid" id="moduleGrid"></div>
+          <div class="list-more" id="moduleMore"></div>
+        </div>
+      </section>
+
       <!-- ════════ 备份与还原 ════════ -->
       <section class="view" id="view-backup">
         <div class="card">
@@ -277,7 +314,7 @@
             <b>社区 Mod 预设</b>可一键套用对应社区 Mod。<b>基础数值</b>是角色与资源的常规数值。
             所有改动统一由底部「应用修改」写入，取消勾选的数据会自动还原成原版；
             <b>冲突时以 Mod 预设为准</b>（手动编辑值会被预设覆盖）。<br />
-             编辑器版本 v0.7.7。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
+             编辑器版本 v0.8.0。已不再使用游戏内 version.dll 面板：本工具是唯一的修改途径，改动直接写游戏根目录，重开游戏即生效。
           </p>
         </div>
       </section>
@@ -385,6 +422,21 @@
   </div>
 </div>
 
+<!-- 数据模块详情弹窗 -->
+<div class="modal-mask" id="modModalMask">
+  <div class="modal">
+    <h3 id="modModalTitle">详情</h3>
+    <div class="m-sub mono" id="modModalSub"></div>
+    <div id="modModalBody"></div>
+    <div class="m-foot">
+      <button class="btn ghost" id="modModalReset">恢复原版</button>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="modModalClose">取消</button>
+      <button class="btn primary" id="modModalDone">完成</button>
+    </div>
+  </div>
+</div>
+
 <!-- 结果弹窗（应用修改 / 启动游戏的明确反馈） -->
 <div class="modal-mask" id="resultMask">
   <div class="modal">
@@ -399,5 +451,6 @@
 
 <script src="app.js"></script>
 <script src="pages.js"></script>
+<script src="modules.js"></script>
 </body>
 </html>

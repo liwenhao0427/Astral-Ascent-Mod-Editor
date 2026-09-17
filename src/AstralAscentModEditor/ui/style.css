@@ -372,3 +372,104 @@ html, body {
 .diff-count { color: var(--dim); font-size: 11px; }
 .diff-tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); }
 .diff-tag.warn { color: var(--warn); border-color: rgba(224, 180, 92, .4); }
+
+
+/* ── 数据模块页面（每个模块一个 tab） ─────────────────────── */
+.nav-section {
+  color: var(--dim);
+  font-size: 11px;
+  padding: 12px 12px 4px;
+  letter-spacing: .04em;
+}
+.nav-group { display: flex; flex-direction: column; }
+.nav-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  color: var(--text-body);
+  font-size: 12px;
+  text-align: left;
+  padding: 7px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.nav-group-head:hover { background: var(--bg-elev); }
+.nav-group-head .nav-caret { transition: transform .12s; color: var(--dim); font-size: 10px; }
+.nav-group-head.open .nav-caret { transform: rotate(90deg); }
+.nav-group-name { flex: 1; }
+.nav-group-count { color: var(--dim); font-size: 11px; }
+.nav-group-body { display: flex; flex-direction: column; }
+.module-nav-item {
+  padding-left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.module-nav-item .mn-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.module-nav-item .mn-count { color: var(--dim); font-size: 11px; }
+
+.filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.module-filter { width: auto; min-width: 128px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: var(--dim);
+}
+.chip.warn { color: var(--accent); border-color: rgba(224, 180, 92, .45); }
+
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.mod-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mod-card.on { border-color: rgba(224, 180, 92, .45); background: rgba(224, 180, 92, .05); }
+.mod-head { display: flex; align-items: center; gap: 8px; }
+.mod-pick { display: flex; align-items: center; }
+.mod-pick input { accent-color: var(--accent); width: 15px; height: 15px; }
+.mod-title {
+  flex: 1;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mod-card.on .mod-title { color: var(--accent); }
+.mod-sub {
+  color: var(--dim);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mod-summary {
+  color: var(--text-body);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-more { display: flex; justify-content: center; margin-top: 14px; }
+
+.modal #modModalBody { max-height: 58vh; overflow-y: auto; }
+.m-field label { display: flex; flex-direction: column; gap: 2px; }
+.m-hint { color: var(--dim); font-size: 10px; line-height: 1.4; }
+.m-input.changed { border-color: rgba(224, 180, 92, .6); color: var(--accent); }

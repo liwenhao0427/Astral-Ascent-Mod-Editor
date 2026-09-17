@@ -114,7 +114,7 @@ pub fn target_files(
     }
     if let Some(edits) = edits {
         for file in edits.touched_files() {
-            targets.insert(file.to_string());
+            targets.insert(file);
         }
     }
     for file in reset_files {
@@ -205,6 +205,26 @@ pub fn build_plan(
                     &label,
                     &format!("edit:{module}"),
                     before_map.get(&pointer).cloned(),
+                    after,
+                );
+            }
+        }
+
+        // 2.5) 通用模块编辑：与手动编辑同属「用户意图」，同样排在预设之前。
+        if let Some(edits) = edits {
+            for me in edits.module_edits.iter().filter(|e| e.file == file) {
+                let before = features::get_pointer(&root, &me.pointer).cloned();
+                if features::set_pointer(&mut root, &me.pointer, me.value.clone()).is_err() {
+                    skipped.push(me.label.clone());
+                    continue;
+                }
+                let after = features::get_pointer(&root, &me.pointer).cloned();
+                manual_pointers.insert(me.pointer.clone());
+                entry.track(
+                    &me.pointer,
+                    &me.label,
+                    &format!("module:{}", me.module),
+                    before,
                     after,
                 );
             }

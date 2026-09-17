@@ -40,8 +40,9 @@ pub fn value_of(value: f64, is_int: bool) -> Value {
 pub fn read(root: &Value, loc: Loc) -> Option<f64> {
     match loc {
         Loc::Dict(key) => root.get("data")?.get(key)?.as_f64(),
-        Loc::Cell(row, col) => {
-            let cell = root.get("data")?.get(row)?.get(col)?;
+        // c2array 列优先：data[列][行][单元格]。
+        Loc::Cell(col, row) => {
+            let cell = root.get("data")?.get(col)?.get(row)?;
             match cell {
                 Value::Array(items) => items.first()?.as_f64(),
                 other => other.as_f64(),
@@ -62,17 +63,17 @@ pub fn write(root: &mut Value, loc: Loc, value: f64, is_int: bool) -> Result<(),
             map.insert(key.to_string(), value_of(value, is_int));
             Ok(())
         }
-        Loc::Cell(row, col) => {
+        Loc::Cell(col, row) => {
             let rows = data
                 .as_array_mut()
                 .ok_or_else(|| "data 不是数组（c2array 预期）".to_string())?;
             let row_values = rows
-                .get_mut(row)
-                .and_then(|r| r.as_array_mut())
-                .ok_or_else(|| format!("缺少第 {row} 行"))?;
-            let cell = row_values
                 .get_mut(col)
-                .ok_or_else(|| format!("缺少第 {row} 行第 {col} 列"))?;
+                .and_then(|r| r.as_array_mut())
+                .ok_or_else(|| format!("缺少第 {col} 列"))?;
+            let cell = row_values
+                .get_mut(row)
+                .ok_or_else(|| format!("缺少第 {col} 列第 {row} 行"))?;
             match cell {
                 Value::Array(items) => {
                     if items.is_empty() {

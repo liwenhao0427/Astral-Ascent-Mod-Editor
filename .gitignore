@@ -40,6 +40,7 @@
 /mods/backup/
 /mods/baseline.json
 /mods/loader.ini
+/mods/editor_state.json
 /src/AstralAscentModEditor/src-tauri/gen/
 
 # Python 缓存与生成的补丁索引

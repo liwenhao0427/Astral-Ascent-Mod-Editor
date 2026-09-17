@@ -1,0 +1,524 @@
+//! 「数据 Mod」模块体系：把 [`crate::module_list::MODULES`] 里声明的模块
+//! 提取成前端可直接渲染的条目列表（含中文名、可编辑字段、筛选标签）。
+//!
+//! 与既有页面的关系：`catalog.rs` 负责社区 Mod 那七个专用页面，
+//! 本模块负责「每个数据表一个 tab」的通用页面。两者共用 `Edits` 载荷，
+//! 写入时都从「原始备份」重建，因此取消编辑能干净回到原版。
+//!
+//! 复合字符串（法术书 / 水豚挑战 / 虚空催化 / 起始属性 / 武器被动）由
+//! [`crate::modules_special`] 生成字段，前端按 `rebuild` 规则重建整串后写回同一格。
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::backup;
+use crate::catalog::cell_value;
+use crate::module_list::{find_module, global_family, global_world_name, MODULES};
+use crate::module_names::{one_line, Namer};
+use crate::module_specs::*;
+
+/// 一次模块编辑：直接落到某个文件的某个 JSON Pointer。
+#[derive(Deserialize, Serialize, Clone)]
+pub struct ModuleEdit {
+    pub module: String,
+    pub label: String,
+    pub file: String,
+    pub pointer: String,
+    pub value: Value,
+}
+
+#[derive(Serialize)]
+pub struct ModuleInfo {
+    pub id: String,
+    pub group: String,
+    pub title: String,
+    pub file: String,
+    pub desc: String,
+    pub count: usize,
+    pub batch: bool,
+}
+
+#[derive(Serialize)]
+pub struct FilterOptionSet {
+    pub id: String,
+    pub label: String,
+    pub options: Vec<String>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct FieldOut {
+    pub id: String,
+    pub label: String,
+    pub file: String,
+    pub pointer: String,
+    /// `int` / `float` / `text` / `bool` / `slot`
+    pub kind: String,
+    pub value: Value,
+    pub original: Value,
+    pub batch: bool,
+    pub hint: String,
+    /// 枚举字段的可选值（元素等），普通字段为空。
+    pub options: Vec<String>,
+    /// 复合字段的槽位标识（前端按它重建整串），普通字段为空。
+    pub slot: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct EntryOut {
+    /// 稳定标识（行号或字典键）。
+    pub key: String,
+    pub name: String,
+    /// 副标题：原始语义键。
+    pub sub: String,
+    /// 与 `ModuleData::filters` 顺序一一对应的筛选标签。
+    pub tags: Vec<String>,
+    pub fields: Vec<FieldOut>,
+    /// 复合模块的原始字符串（供前端重建）。
+    pub raw: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct ModuleData {
+    pub info: ModuleInfo,
+    pub filters: Vec<FilterOptionSet>,
+    pub entries: Vec<EntryOut>,
+    pub rebuild: String,
+    /// 当前磁盘文件是否已偏离初始化原版（说明有改动生效中）。
+    pub file_changed: bool,
+}
+
+fn kind_name(kind: FieldKind) -> &'static str {
+    match kind {
+        FieldKind::Int => "int",
+        FieldKind::Float => "float",
+        FieldKind::Text => "text",
+        FieldKind::Bool => "bool",
+    }
+}
+
+fn rebuild_name(rebuild: Rebuild) -> &'static str {
+    match rebuild {
+        Rebuild::None => "none",
+        Rebuild::Spellbook => "spellbook",
+        Rebuild::Capybara => "capybara",
+        Rebuild::Catalyst => "catalyst",
+        Rebuild::StartValues => "startValues",
+        Rebuild::Arsenal => "arsenal",
+    }
+}
+
+/// 命中表按 Handler ID 前缀归类，用于「来源」筛选。
+pub fn hit_kind(handler_id: &str) -> &'static str {
+    let head = handler_id.split('_').next().unwrap_or("");
+    match head {
+        "obj" => {
+            if handler_id.contains("weapon") {
+                "武器"
+            } else if handler_id.contains("perks") {
+                "赐福"
+            } else if handler_id.contains("player_skin") {
+                "玩家皮肤"
+            } else if handler_id.contains("gimmick") {
+                "元素效果"
+            } else {
+                "法术"
+            }
+        }
+        "cspell" => "法术",
+        "ayla" | "kiran" | "calie" | "octave" | "yamat" | "arven" => "普攻与招牌",
+        "fastFall" => "下落攻击",
+        _ => "其它",
+    }
+}
+
+/// 字典模块的键筛选。
+pub fn select_key(select: Select, key: &str) -> bool {
+    match select {
+        Select::GlobalValues => {
+            // 跳过 `-----` 之类的分区注释键。
+            !key.is_empty() && !key.starts_with('-') && !key.chars().all(|c| c == '-' || c == ' ')
+        }
+        Select::Spellbook => {
+            key.strip_prefix("spell_")
+                .map(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
+                .unwrap_or(false)
+        }
+        Select::RegisterGimmick => key.starts_with("gimmick_") || key.starts_with("effect_"),
+        Select::RegisterPerk => key.starts_with("perks_"),
+        Select::RegisterSummon => key.starts_with("npcSummon_") || key.starts_with("zodiacSummon_"),
+        Select::RegisterImprint => key.starts_with("imprint"),
+        Select::RegisterTelescope => key.starts_with("telescope_"),
+        Select::RegisterMalice => key.starts_with("malice_"),
+        Select::RegisterPassive => key.starts_with("passive_"),
+    }
+}
+
+/// 列出全部模块的概要（左侧导航用）。`count` 需要读取数据，失败时记 0。
+pub fn list_modules(game_dir: &Path) -> Vec<ModuleInfo> {
+    let mut out = Vec::new();
+    for def in MODULES {
+        let count = count_entries(game_dir, def).unwrap_or(0);
+        out.push(ModuleInfo {
+            id: def.id.to_string(),
+            group: def.group.to_string(),
+            title: def.title.to_string(),
+            file: def.file.to_string(),
+            desc: def.desc.to_string(),
+            count,
+            batch: def.has_batch(),
+        });
+    }
+    out
+}
+
+fn count_entries(game_dir: &Path, def: &ModuleDef) -> Result<usize, String> {
+    let root = backup::load_source(game_dir, def.file)?;
+    Ok(match def.shape {
+        Shape::Rows { key_col } => {
+            let rows = row_count(&root);
+            (1..rows)
+                .filter(|r| !cell_text(&root, *r, key_col).trim().is_empty())
+                .count()
+        }
+        Shape::Keys { select } => root
+            .get("data")
+            .and_then(|d| d.as_object())
+            .map(|map| {
+                map.keys()
+                    .filter(|k| select_key(select, k))
+                    .filter(|k| map.get(*k).map(|v| v.is_number()).unwrap_or(false))
+                    .count()
+            })
+            .unwrap_or(0),
+    })
+}
+
+/// 取单元格文本。
+///
+/// 多数表的键是字符串，但 `array_levelcurve` / `array_difficultyprogression` /
+/// `array_destinylevel_stats` / `array_roomspawners` 这几张表的键是 JSON **数字**，
+/// 用 `cell_str` 会得到空串并把整表跳过，所以这里对数字做一次转文本。
+fn cell_text(root: &Value, row: usize, col: usize) -> String {
+    match cell_value(root, row, col) {
+        Value::String(s) => s,
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+fn row_count(root: &Value) -> usize {
+    root.get("data")
+        .and_then(|d| d.as_array())
+        .and_then(|cols| cols.first())
+        .and_then(|c| c.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0)
+}
+
+/// 读取单个模块的全部条目。
+pub fn list_module(game_dir: &Path, id: &str) -> Result<ModuleData, String> {
+    let def = find_module(id).ok_or_else(|| format!("未知模块：{id}"))?;
+    let root = backup::load_source(game_dir, def.file)?;
+    let loca = backup::load_source(game_dir, "dictionary_localisation_chinese_simplified.json")?;
+    let empty = serde_json::Map::new();
+    let loca_map = loca
+        .get("data")
+        .and_then(|d| d.as_object())
+        .unwrap_or(&empty);
+    let namer = Namer::new(loca_map);
+
+    let entries = if def.rebuild != Rebuild::None {
+        crate::modules_special::extract(def, &root, &namer, game_dir)?
+    } else {
+        match def.shape {
+            Shape::Rows { key_col } => extract_rows(def, &root, &namer, key_col),
+            Shape::Keys { select } => extract_keys(def, &root, &namer, select),
+        }
+    };
+
+    let filters = build_filters(def, &entries);
+    let file_changed = current_differs(game_dir, def.file);
+
+    Ok(ModuleData {
+        info: ModuleInfo {
+            id: def.id.to_string(),
+            group: def.group.to_string(),
+            title: def.title.to_string(),
+            file: def.file.to_string(),
+            desc: def.desc.to_string(),
+            count: entries.len(),
+            batch: def.has_batch(),
+        },
+        filters,
+        entries,
+        rebuild: rebuild_name(def.rebuild).to_string(),
+        file_changed,
+    })
+}
+
+/// 当前磁盘文件是否与初始化原版不同。
+fn current_differs(game_dir: &Path, file: &str) -> bool {
+    match (
+        backup::load_source(game_dir, file),
+        crate::game_data::load(game_dir, file),
+    ) {
+        (Ok(source), Ok(current)) => source != current,
+        _ => false,
+    }
+}
+
+fn build_filters(def: &ModuleDef, entries: &[EntryOut]) -> Vec<FilterOptionSet> {
+    def.filters
+        .iter()
+        .enumerate()
+        .map(|(idx, f)| {
+            let mut options: Vec<String> = match f.src {
+                FilterSrc::Fixed(list) => list.iter().map(|s| s.to_string()).collect(),
+                _ => {
+                    let mut seen: Vec<String> = Vec::new();
+                    for e in entries {
+                        if let Some(v) = e.tags.get(idx) {
+                            if !v.is_empty() && !seen.contains(v) {
+                                seen.push(v.clone());
+                            }
+                        }
+                    }
+                    seen
+                }
+            };
+            options.sort();
+            FilterOptionSet {
+                id: f.id.to_string(),
+                label: f.label.to_string(),
+                options,
+            }
+        })
+        .collect()
+}
+
+fn entry_tags(def: &ModuleDef, root: &Value, row: usize, key: &str) -> Vec<String> {
+    def.filters
+        .iter()
+        .map(|f| match f.src {
+            FilterSrc::Col(col) => cell_text(root, row, col),
+            FilterSrc::ColToken(col) => {
+                let raw = cell_text(root, row, col);
+                raw.split(|c| c == ';' || c == '!')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            }
+            FilterSrc::Prefix => hit_kind(key).to_string(),
+            FilterSrc::Fixed(_) => String::new(),
+        })
+        .collect()
+}
+
+fn extract_rows(def: &ModuleDef, root: &Value, namer: &Namer, key_col: usize) -> Vec<EntryOut> {
+    let rows = row_count(root);
+    let mut out = Vec::new();
+    for row in 1..rows {
+        let key = cell_text(root, row, key_col);
+        if key.trim().is_empty() || key.starts_with("---") {
+            continue;
+        }
+        let fields = def
+            .fields
+            .iter()
+            .map(|spec| FieldOut {
+                id: spec.id.to_string(),
+                label: spec.label.to_string(),
+                file: def.file.to_string(),
+                pointer: format!("/data/{}/{row}/0", spec.col),
+                kind: kind_name(spec.kind).to_string(),
+                value: cell_value(root, row, spec.col),
+                original: cell_value(root, row, spec.col),
+                batch: spec.batch,
+                hint: spec.hint.to_string(),
+                options: Vec::new(),
+                slot: String::new(),
+            })
+            .collect();
+        out.push(EntryOut {
+            key: format!("r{row}"),
+            name: one_line(&namer.resolve(&def.name, &key, row, None, Some(root))),
+            tags: entry_tags(def, root, row, &key),
+            sub: key,
+            fields,
+            raw: None,
+        });
+    }
+    out
+}
+
+fn extract_keys(def: &ModuleDef, root: &Value, namer: &Namer, select: Select) -> Vec<EntryOut> {
+    let Some(map) = root.get("data").and_then(|d| d.as_object()) else {
+        return Vec::new();
+    };
+    let mut keys: Vec<&String> = map
+        .keys()
+        .filter(|k| select_key(select, k))
+        .filter(|k| map.get(*k).map(|v| v.is_number()).unwrap_or(false))
+        .collect();
+    keys.sort();
+
+    keys.into_iter()
+        .map(|key| {
+            let value = map.get(key).cloned().unwrap_or(Value::Null);
+            let fields = def
+                .fields
+                .iter()
+                .map(|spec| FieldOut {
+                    id: spec.id.to_string(),
+                    label: spec.label.to_string(),
+                    file: def.file.to_string(),
+                    pointer: format!("/data/{key}"),
+                    kind: kind_name(spec.kind).to_string(),
+                    value: value.clone(),
+                    original: value.clone(),
+                    batch: spec.batch,
+                    hint: spec.hint.to_string(),
+                    options: Vec::new(),
+                    slot: String::new(),
+                })
+                .collect();
+            let tags = def
+                .filters
+                .iter()
+                .map(|f| match f.src {
+                    FilterSrc::Fixed(_) => global_family(key).to_string(),
+                    _ => String::new(),
+                })
+                .collect();
+            EntryOut {
+                key: key.clone(),
+                name: dict_display_name(def, namer, key),
+                sub: key.clone(),
+                tags,
+                fields,
+                raw: None,
+            }
+        })
+        .collect()
+}
+
+/// 字典模块的中文名：固定映射 → 按世界成组 → 规则化。
+fn dict_display_name(def: &ModuleDef, namer: &Namer, key: &str) -> String {
+    if let NameRule::Fixed(map) = def.name {
+        if let Some((_, zh)) = map.iter().find(|(k, _)| *k == key) {
+            return (*zh).to_string();
+        }
+    }
+    if let Some(name) = global_world_name(key) {
+        return name;
+    }
+    if let NameRule::Loca(templates) = def.name {
+        for tpl in templates {
+            if let Some(text) = namer.text(&tpl.replace("{key}", key)) {
+                return one_line(&text);
+            }
+        }
+    }
+    one_line(&namer.derived(key))
+}
+
+/// 供 `Edits::touched_files` 使用：模块编辑涉及的文件。
+pub fn module_edit_files(edits: &[ModuleEdit]) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for e in edits {
+        if !files.contains(&e.file) {
+            files.push(e.file.clone());
+        }
+    }
+    files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    const REAL_GAME: &str = r"E:\project\Astral.Ascent.Build.25134351";
+
+    fn game() -> Option<&'static Path> {
+        let dir = Path::new(REAL_GAME);
+        dir.is_dir().then_some(dir)
+    }
+
+    /// 每个模块都必须能读出来，且条目不为空、条目字段路径可达。
+    #[test]
+    fn every_module_loads() {
+        let Some(dir) = game() else { return };
+        for def in MODULES {
+            let data = list_module(dir, def.id).unwrap_or_else(|e| panic!("{} 读取失败：{e}", def.id));
+            assert!(
+                !data.entries.is_empty(),
+                "{} 应有条目（文件 {}）",
+                def.id,
+                def.file
+            );
+            for entry in &data.entries {
+                assert!(!entry.name.is_empty(), "{} 的条目 {} 缺中文名", def.id, entry.key);
+                assert_eq!(
+                    entry.tags.len(),
+                    def.filters.len(),
+                    "{} 的筛选标签数量不匹配",
+                    def.id
+                );
+                for f in &entry.fields {
+                    assert!(
+                        f.pointer.starts_with("/data/"),
+                        "{} 的字段 {} 指针异常：{}",
+                        def.id,
+                        f.id,
+                        f.pointer
+                    );
+                }
+            }
+        }
+    }
+
+    /// 声明的字段指针必须真的能读到值（普通模块）。
+    #[test]
+    fn field_pointers_resolve() {
+        let Some(dir) = game() else { return };
+        for def in MODULES {
+            if def.rebuild != Rebuild::None {
+                continue;
+            }
+            let root = backup::load_source(dir, def.file).unwrap();
+            let data = list_module(dir, def.id).unwrap();
+            for entry in &data.entries {
+                for f in &entry.fields {
+                    assert!(
+                        crate::features::get_pointer(&root, &f.pointer).is_some(),
+                        "{} 的字段 {} 指针不可达：{}",
+                        def.id,
+                        f.id,
+                        f.pointer
+                    );
+                }
+            }
+        }
+    }
+
+    /// 全局数值的「类别」筛选不能把绝大多数条目丢进「其它」。
+    #[test]
+    fn global_family_covers_most() {
+        let Some(dir) = game() else { return };
+        let data = list_module(dir, "global_values").unwrap();
+        let other = data
+            .entries
+            .iter()
+            .filter(|e| e.tags.first().map(|t| t == "其它").unwrap_or(false))
+            .count();
+        assert!(
+            other * 2 < data.entries.len(),
+            "归入「其它」的条目过多：{other}/{}",
+            data.entries.len()
+        );
+    }
+}

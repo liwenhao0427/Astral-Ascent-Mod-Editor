@@ -7,6 +7,11 @@ mod commands;
 mod config;
 mod features;
 mod game_data;
+mod module_list;
+mod module_names;
+mod module_specs;
+mod modules;
+mod modules_special;
 mod params;
 mod plan;
 
@@ -28,6 +33,8 @@ fn main() {
             commands::preview_changes,
             commands::check_patches,
             commands::list_catalog,
+            commands::list_modules,
+            commands::list_module,
             commands::save_editor_state,
             commands::load_editor_state,
             commands::list_backups,

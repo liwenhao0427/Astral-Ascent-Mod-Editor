@@ -9,6 +9,7 @@ use crate::backup::{self, BackupMeta};
 use crate::catalog;
 use crate::config;
 use crate::features::{self, PatchPayload};
+use crate::modules;
 use crate::game_data;
 use crate::params;
 use crate::plan;
@@ -374,6 +375,20 @@ pub fn list_catalog(game_dir: String) -> Result<catalog::Catalog, String> {
 }
 
 /// 保存 / 读取页面编辑状态（mods/editor_state.json），用于下次启动还原界面。
+/// 列出全部「数据 Mod」模块（左侧导航用）。
+#[tauri::command]
+pub fn list_modules(game_dir: String) -> Result<Vec<modules::ModuleInfo>, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    Ok(modules::list_modules(&dir))
+}
+
+/// 读取单个模块的全部条目（含中文名、可编辑字段与筛选选项）。
+#[tauri::command]
+pub fn list_module(game_dir: String, module_id: String) -> Result<modules::ModuleData, String> {
+    let dir = ensure_game_dir(&game_dir)?;
+    modules::list_module(&dir, &module_id)
+}
+
 #[tauri::command]
 pub fn save_editor_state(game_dir: String, state: serde_json::Value) -> Result<(), String> {
     let dir = ensure_game_dir(&game_dir)?;

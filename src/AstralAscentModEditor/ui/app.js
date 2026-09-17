@@ -149,6 +149,7 @@
    * → 配置记录的目录 → Steam / Epic / 常见路径。
    */
   async function detect() {
+    // 注意：boot() 期间 MODULES 还没加载完，这里只在已经就绪时刷新。
     try {
       const found = await invoke("detect_game_dir");
       if (found) {
@@ -196,6 +197,7 @@
         }
         state.hydrated = true;
         pages.hydrate(state.savedPageState);
+        if (window.MODULES) window.MODULES.hydrate(state.savedPageState);
       }
 
       // 数据 Mod 页面的实时条目。
@@ -347,10 +349,12 @@
   // ── 单文件改动查看（设置页：数据文件状态） ────────────────
   /** 收集当前界面的完整改动载荷，供预览与应用两处共用。 */
   function collectPayload() {
+    const edits = pages.edits() || {};
+    edits.module_edits = window.MODULES ? window.MODULES.collectEdits() : [];
     return {
       values: collectValues(),
       patches: pages.patches(),
-      edits: pages.edits(),
+      edits,
       reset: resetFiles(),
     };
   }
@@ -562,7 +566,7 @@
       const value = edited === null || edited === undefined ? base : edited;
       if (!same(value, base)) count++;
     }
-    const pageCount = pages.dirtyCount();
+    const pageCount = pages.dirtyCount() + (window.MODULES ? window.MODULES.dirty() : 0);
     const total = count + pageCount;
     if (total) {
       setStatus(`共 ${total} 处改动（基础数值 ${count} · 数据 Mod ${pageCount}），点「应用修改」写入`, "warn");
@@ -695,7 +699,9 @@
       });
       // 落盘页面状态，下次启动按界面还原。
       try {
-        await invoke("save_editor_state", { gameDir: state.gameDir, state: pages.exportState() });
+        const pageState = pages.exportState() || {};
+        if (window.MODULES) Object.assign(pageState, window.MODULES.exportState());
+        await invoke("save_editor_state", { gameDir: state.gameDir, state: pageState });
       } catch (err) {
         console.error(err);
       }
@@ -764,6 +770,7 @@
     const selected = new Set();
     for (const p of pages.patches()) selected.add(p.target);
     for (const f of pages.editTargets()) selected.add(f);
+    if (window.MODULES) for (const f of window.MODULES.targets()) selected.add(f);
     const known = new Set(CATALOG_FILES);
     if (state.report) for (const f of state.report.files) known.add(f.file);
     return [...known].filter((t) => !selected.has(t));
@@ -900,6 +907,7 @@
     // 配置目录由后端作为后备候选使用，不能遮蔽编辑器自身所在目录。
     await detect();
     refreshSaveDir();
+    if (window.MODULES) await window.MODULES.init();
   }
 
   async function refreshSaveDir() {

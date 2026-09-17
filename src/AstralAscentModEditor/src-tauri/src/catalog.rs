@@ -153,15 +153,18 @@ pub struct Edits {
     /// 遗物槽位（原版 1）。
     #[serde(default)]
     pub relic_slots: Option<f64>,
+    /// 通用模块页面的编辑（直接落到文件的某个 JSON Pointer）。
+    #[serde(default)]
+    pub module_edits: Vec<crate::modules::ModuleEdit>,
 }
 
 impl Edits {
     /// 本次编辑涉及的数据文件（用于计算需要一并写入/还原的目标）。
-    pub fn touched_files(&self) -> Vec<&'static str> {
-        let mut files = Vec::new();
-        let mut push = |f: &'static str| {
-            if !files.contains(&f) {
-                files.push(f);
+    pub fn touched_files(&self) -> Vec<String> {
+        let mut files: Vec<String> = Vec::new();
+        let mut push = |f: &str| {
+            if !files.iter().any(|x| x == f) {
+                files.push(f.to_string());
             }
         };
         if !self.weapons.is_empty() {
@@ -188,6 +191,9 @@ impl Edits {
         {
             push("array_botanist.json");
         }
+        for file in crate::modules::module_edit_files(&self.module_edits) {
+            push(&file);
+        }
         files
     }
 }
@@ -201,7 +207,7 @@ pub struct EditReport {
 // ── 工具 ──────────────────────────────────────────────────
 
 /// 去掉本地化文本里的 [font]/[color]/[b] 等标签，保留可见文字。
-fn strip_tags(text: &str) -> String {
+pub(crate) fn strip_tags(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let bytes = text.as_bytes();
     let mut i = 0;
