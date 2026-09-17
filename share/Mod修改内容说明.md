@@ -11,6 +11,8 @@
 4. 点底部「应用修改」写入游戏根目录的数据文件；「应用修改并启动」会在写入后直接启动游戏。
    若本次改动与磁盘现状完全一致，会跳过保存与备份，只提示「无需保存」。
 5. 每次应用前自动备份到 `mods/backup/`，可用「还原全部」一键回到原始版本。改动重开游戏后生效。
+   备份与还原覆盖编辑器能改的**全部 26 个数据表**（含等级曲线、太阳碎片奖励、光环书、寄存器数值等）；
+   还原之后界面上的编辑会一并清空，避免「以为还原没生效」或被下次应用写回去。
 
 说明：本工具是唯一的修改途径，直接改写游戏根目录的 Construct 数据文件，不再需要游戏内注入。原先的 `version.dll` 加载器、`mods/patches`、`mods/overrides` 已全部移除（`mods/overrides` 会遮蔽对根目录文件的修改）。
 
@@ -23,7 +25,7 @@
 - 已删除：`src/AstralAscentModLoader`、`third_party/imgui`、`scripts/build-AstralAscentModLoader.bat`、`scripts/apply-mods.py`、`mods/patches`、`mods/overrides`、游戏根目录的 `version.dll`。
 - 保留的日志开关能力：若日后仍需引擎调试台，可在启动游戏前设置环境变量 `CHOWDREN_SHOW_DEBUGGER=1`（编辑器不再代设）。
 
-### 2. 磁石战士 Mod 编辑器 v1.2.0（局外数据 Mod 编辑器）
+### 2. 磁石战士 Mod 编辑器 v1.2.1（局外数据 Mod 编辑器）
 
 - 位置：`src/AstralAscentModEditor/`（Tauri 应用，客户侧零安装）。直接改写游戏根目录的 Construct 数据文件，写入前自动备份、可一键还原。
 - v0.5.0 起界面按 `docs/编辑器UI原型.html` 重构：原来的「功能模组 + 单项修改」两页合并为若干**数据 Mod 页面**；
@@ -119,6 +121,40 @@
 ## 更新记录
 
 ### 2026-09-17
+
+- **编辑器 v1.2.1：修复「应用修改」丢失全部模块化编辑 + 备份/还原不覆盖全部数据表（关键修复）**
+  - **① 「应用修改」从来没有写入模块化页面的改动**（严重）。`ui/app.js` 里
+    「查看差异」走的是 `collectPayload()`（会带上 `edits.module_edits`），
+    而「应用修改」是自己另拼一份载荷、**漏掉了 `module_edits`** ——
+    后端因此完全收不到模块编辑，只能按「编辑与磁盘一致」提示
+    「识别到 N 处编辑，但游戏数据里已经是这些值了，无需重复保存」，
+    实际一处都没写。受影响的是**所有模块化页面**：初始配置（角色起始配置 / 等级曲线 /
+    全局数值 / 太阳碎片奖励）、法术调整、植物商人、光环池、概率、其他 24 个模块。
+    修法：两处统一改用 `collectPayload()`，从结构上杜绝再次分叉。
+  - **② 有编辑记录的模块若本次会话没打开过，编辑会被静默跳过**：`collectEdits()` 需要模块的
+    字段定义才能把编辑值换算成 JSON Pointer，`state.data` 里没有就直接 `continue`。
+    新增 `MSTATE.ensureEditedModulesLoaded()`，在「校验完成」「收集载荷」两处调用，
+    保证从 `editor_state.json` 恢复出来的编辑一定会被写进去。
+  - **③ 备份 / 基准 / 还原只覆盖 11 个文件**：`backup::managed_files()` 原先只列
+    「参数页 + 旧数据 Mod 页面」用到的文件，而模块化页面新增的表
+    （`array_levelcurve` / `array_capybara` / `array_relicsbook` / `dictionary_registervalues` /
+    `array_levelperk` / `array_enemies` / `array_imprintbook` / `array_telescope` …共 15 个）
+    从来没被备份过。后果有两个：`load_source()` 只能退回读磁盘现状（等于把改过的状态当原版），
+    以及**「还原全部」还原不到这些表**。现在 `managed_files()` 直接取自
+    `module_list::MODULES` 声明的全部数据表（共 26 个文件，约 4.4 MB），
+    并新增 `backup::ensure_initial_complete()`：初始化基准与每次「应用修改」前都会
+    把缺的文件补进 `mods/backup/initial/`（**已存在的不覆盖**），同时按目录实际内容
+    重写 `initial/meta.json`（老的清单只列了当时受管的 2~11 个文件）。
+  - **④ 还原之后界面不同步**：磁盘被覆盖成备份内容后，界面上的编辑值还留着，
+    用户会以为「还原没生效」，再点「应用修改」又会把旧编辑原样写回去。
+    新增 `clearAllEdits()`（清空参数编辑、分组开关、页面编辑、模块编辑）并在
+    还原单个备份 / 还原全部之后调用，同时把清空后的状态落盘；
+    另外「法术调整 / 光环池」页的 `refresh` 改为重新挂载，避免数据缓存被清后停在「正在读取…」。
+  - 测试：新增 `backup::tests::managed_files_covers_every_module_file`、
+    `backup::tests::init_baseline_backfills_missing_initial_files`、
+    `plan::tests::module_edits_make_a_change_without_initial_backup`
+    （载荷带模块编辑时必须 `changed = true`，且覆盖「该文件没有 initial 备份」的分支），
+    共 32 个测试全通过。
 
 - **编辑器 v1.2.0：赐福池中文名修复 + 武器角色显示/筛选 + 法术中文说明 + 差异视图分块折叠 + 存档路径修正**
   - **① 赐福池 224 条名称取不到中文**：`array_levelperk.json` 第 3 列的语义标签本身就是完整的

@@ -422,10 +422,10 @@ pub fn apply_all(
         backup::init_baseline(&dir)?;
     }
 
-    // 预览不会创建副本；真正应用前才为新增数据 Mod 文件补齐原始来源。
-    for file in plan::target_files(&values, &patches, &reset_files, edits.as_ref()) {
-        backup::ensure_initial_file(&dir, &file)?;
-    }
+    // 预览不会创建副本；真正应用前先把原版副本补齐到全部受管文件，
+    // 否则首次改动某张新表时，「原版」只能是它当时的磁盘现状，
+    // 而且「还原全部」也覆盖不到它。
+    backup::ensure_initial_complete(&dir)?;
 
     // 先算目标内容，再决定要不要落盘。
     // 这样两件事都能做到：① 预设补丁覆盖手动编辑（需求 3）；

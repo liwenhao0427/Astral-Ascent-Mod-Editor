@@ -21,7 +21,8 @@
 
   window.SPELLPAGE = {
     mount: () => view.mount(),
-    refresh: () => view.refresh(),
+    // 数据缓存可能在「还原 / 重新初始化」后被清掉，refresh 直接重新挂载更稳。
+    refresh: () => view.mount(),
   };
 
   E.pages.registerPage("spells", window.SPELLPAGE);

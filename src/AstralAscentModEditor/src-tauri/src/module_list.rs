@@ -870,6 +870,19 @@ pub fn find_module(id: &str) -> Option<&'static ModuleDef> {
     MODULES.iter().find(|m| m.id == id)
 }
 
+/// 全部模块会写入的数据文件（去重、排序）。
+///
+/// 备份 / 基准 / 还原都必须覆盖这些文件：早先只列了「参数页 + 旧数据 Mod 页面」用到的
+/// 11 个文件，模块化页面新增的表（等级曲线、太阳碎片奖励、光环书、寄存器数值、赐福表……）
+/// 从来没被备份过 —— 于是 `load_source()` 只能退回读磁盘现状，
+/// 而「还原全部」也还原不到它们。
+pub fn module_files() -> Vec<&'static str> {
+    let mut files: Vec<&'static str> = MODULES.iter().map(|d| d.file).collect();
+    files.sort_unstable();
+    files.dedup();
+    files
+}
+
 /// 模块在左侧导航里的归属。
 ///
 /// 已被专门页面接管的模块（`config` = 初始配置 / `spells` = 法术调整 /

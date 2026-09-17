@@ -307,6 +307,32 @@
     state.loaded = false;
   }
 
+  /**
+   * 把「有编辑记录」的模块数据全部读进来。
+   *
+   * `collectEdits()` 要靠模块的字段定义才能把编辑值换算成 JSON Pointer，
+   * 某个模块如果这次会话还没被打开过（`state.data` 里没有），它的编辑就会被
+   * **静默跳过** —— 表现出来就是「应用修改」提示没有改动可写。
+   * 所以每次收集提交载荷、以及校验完游戏目录之后，都要先把它们读齐。
+   */
+  async function ensureEditedModulesLoaded() {
+    for (const mid of Object.keys(state.edits)) {
+      if (state.data[mid]) continue;
+      try {
+        await load(mid);
+      } catch (err) {
+        console.error("模块读取失败，它的编辑会被跳过：", mid, err);
+      }
+    }
+  }
+
+  /** 丢弃全部模块编辑（磁盘被还原成原版后，界面必须一起清空）。 */
+  function resetEdits() {
+    state.edits = {};
+    state.sel = {};
+    E.updateDirty();
+  }
+
   window.MSTATE = {
     state,
     num,
@@ -328,6 +354,8 @@
     exportState,
     hydrate,
     invalidate,
+    ensureEditedModulesLoaded,
+    resetEdits,
     loadInfos,
     load,
     loadOptions,

@@ -847,6 +847,38 @@
     };
   }
 
+  /**
+   * 丢弃全部页面编辑，回到「什么都没改」的状态。
+   *
+   * 「还原全部 / 还原某个备份」之后必须调用：磁盘已经被覆盖成备份内容，
+   * 界面若还留着旧编辑，用户会以为还原没生效，下次「应用修改」还会写回去。
+   */
+  function clearEdits() {
+    page.toggles = { rank: false, happy: false, sword: false, circle: true, venom: null };
+    page.weapons.clear();
+    page.rooms.clear();
+    page.enchants.clear();
+    page.cats.clear();
+    page.summon = null;
+    page.community.clear();
+    // 界面控件同步（目录还没加载时只清数据，build* 会在 setCatalog 时重画）。
+    $("tgRank").checked = false;
+    $("tgHappyKey").checked = false;
+    $("tgSword").checked = false;
+    $("tgSwordCircle").checked = true;
+    if ($("tgVenom")) $("tgVenom").value = catalog?.venom ? catalog.venom.min : 4;
+    if (catalog) {
+      buildWeapons();
+      buildRooms();
+      buildEnchants();
+      buildCatalysts();
+      weaponFilter();
+      encFilter();
+      buildCommunityCards();
+    }
+    E.updateDirty();
+  }
+
   function hydrate(saved) {
     if (!saved || typeof saved !== "object") return;
     try {
@@ -886,6 +918,7 @@
   E.pages.dirtyCount = dirtyCount;
   E.pages.exportState = exportState;
   E.pages.hydrate = hydrate;
+  E.pages.clearEdits = clearEdits;
 
   initToggles();
   initWeapons();

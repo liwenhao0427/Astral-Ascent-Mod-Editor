@@ -17,13 +17,23 @@ use crate::params;
 
 /// 所有编辑器可能写入的数据文件。备份、基准和还原必须覆盖参数页之外的
 /// 数据 Mod 文件，否则应用新页面后无法完整回滚。
-fn managed_files() -> Vec<&'static str> {
+///
+/// v1.2.1 起把 `module_list::MODULES` 里声明的全部数据表也算进来 ——
+/// 此前只覆盖 11 个文件，模块化页面新增的表（等级曲线、太阳碎片奖励、光环书、
+/// 寄存器数值、赐福表……）从来没被备份过，「还原全部」自然也还原不到。
+pub(crate) fn managed_files() -> Vec<&'static str> {
     let mut files = params::managed_files();
     for file in crate::catalog::MANAGED_FILES {
         if !files.contains(file) {
             files.push(file);
         }
     }
+    for file in crate::module_list::module_files() {
+        if !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files.sort_unstable();
     files
 }
 
@@ -78,7 +88,15 @@ pub fn init_baseline(game_dir: &Path) -> Result<Baseline, String> {
         ..Default::default()
     };
 
+    // 先把原版副本补齐（已存在的不覆盖）：老版本只备份了 11 个文件，
+    // 模块化页面新增的表从来没进过 `initial`，「还原全部」也就还原不到它们。
+    ensure_initial_complete(game_dir)?;
+
     for file in managed_files() {
+        if !game_data::data_path(game_dir, file).is_file() {
+            // 个别文件在新版游戏里可能被移除，跳过而不是让整次初始化失败。
+            continue;
+        }
         let root = game_data::load(game_dir, file)?;
         baseline
             .signatures
@@ -91,18 +109,48 @@ pub fn init_baseline(game_dir: &Path) -> Result<Baseline, String> {
     }
 
     save_baseline(game_dir, &baseline)?;
-    if !backup_exists(game_dir, INITIAL_ID) {
-        create_backup_with_id(game_dir, INITIAL_ID, "初始化（原始文件）")?;
-    }
     Ok(baseline)
+}
+
+/// 把全部受管文件补进 `mods/backup/initial/`（**已存在的不会被覆盖**），并刷新 meta 清单。
+///
+/// 写盘前必须调用：`initial` 是「原版内容」的唯一来源 —— 缺了某张表时
+/// `load_source()` 只能退回读磁盘现状（等于把用户改过的状态当成原版），
+/// 而「还原全部」也覆盖不到那张表。
+pub fn ensure_initial_complete(game_dir: &Path) -> Result<(), String> {
+    for file in managed_files() {
+        if game_data::data_path(game_dir, file).is_file() {
+            ensure_initial_file(game_dir, file)?;
+        }
+    }
+    write_initial_meta(game_dir)
+}
+
+/// 重写 `mods/backup/initial/meta.json`，文件清单以目录内容为准。
+fn write_initial_meta(game_dir: &Path) -> Result<(), String> {
+    let dir = backup_dir(game_dir).join(INITIAL_ID);
+    let mut files: Vec<String> = Vec::new();
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".json") && name != "meta.json" {
+                files.push(name);
+            }
+        }
+    }
+    files.sort();
+    let meta = BackupMeta {
+        id: INITIAL_ID.to_string(),
+        created: read_meta(&dir).map(|m| m.created).unwrap_or_else(now_secs),
+        note: "初始化（原始文件）".to_string(),
+        files,
+    };
+    let text = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
+    fs::write(dir.join("meta.json"), text).map_err(|e| format!("写入备份信息失败：{e}"))
 }
 
 fn backup_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(BACKUP_REL.replace('/', "\\"))
-}
-
-fn backup_exists(game_dir: &Path, id: &str) -> bool {
-    backup_dir(game_dir).join(id).join("meta.json").is_file()
 }
 
 fn read_meta(dir: &Path) -> Option<BackupMeta> {
@@ -249,4 +297,73 @@ pub fn is_modified(game_dir: &Path, file: &str) -> bool {
         return false;
     };
     current != source
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 备份 / 基准 / 还原必须覆盖全部模块会写的文件。
+    ///
+    /// 早先 `managed_files()` 只列了参数页 + 旧数据 Mod 页面的 11 个文件，
+    /// 模块化页面新增的表（等级曲线、太阳碎片奖励、光环书……）从来没被备份过 ——
+    /// 于是「还原全部」还原不到它们，`load_source()` 也只能退回读磁盘现状。
+    #[test]
+    fn managed_files_covers_every_module_file() {
+        let managed = managed_files();
+        for file in crate::module_list::module_files() {
+            assert!(
+                managed.contains(&file),
+                "{file} 不在备份范围内，「还原全部」还原不到它"
+            );
+        }
+        for file in [
+            "array_playerstartingvalues.json",
+            "dictionary_globalvalues.json",
+            "array_levelcurve.json",
+            "array_capybara.json",
+            "array_relicsbook.json",
+            "dictionary_registervalues.json",
+        ] {
+            assert!(managed.contains(&file), "{file} 应受备份管理");
+        }
+    }
+
+    /// `init_baseline` 要能把老版本遗漏的文件补进 `initial` 备份，并刷新 meta 清单。
+    #[test]
+    fn init_baseline_backfills_missing_initial_files() {
+        let src = std::path::Path::new(r"E:/project/Astral.Ascent.Build.25134351");
+        if !src.is_dir() {
+            return;
+        }
+        let tmp = std::env::temp_dir().join("aa_editor_backfill_test");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        // 只放三个受管文件，模拟「游戏目录 + 一个只备份了部分文件的旧 initial 目录」。
+        let files = [
+            "array_playerstartingvalues.json",
+            "array_levelcurve.json",
+            "array_capybara.json",
+        ];
+        for f in files {
+            fs::copy(src.join(f), tmp.join(f)).unwrap();
+        }
+        let initial = tmp.join("mods").join("backup").join("initial");
+        fs::create_dir_all(&initial).unwrap();
+        fs::copy(tmp.join(files[0]), initial.join(files[0])).unwrap();
+
+        init_baseline(&tmp).expect("初始化基准应成功（缺失的受管文件应被跳过）");
+
+        for f in files {
+            assert!(initial.join(f).is_file(), "{f} 没被补进 initial 备份");
+        }
+        let meta = read_meta(&initial).expect("应写出 meta.json");
+        assert!(
+            meta.files.contains(&files[1].to_string()),
+            "meta 的文件清单不完整：{:?}",
+            meta.files
+        );
+        let _ = fs::remove_dir_all(&tmp);
+    }
 }

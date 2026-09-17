@@ -476,6 +476,51 @@ mod tests {
         root
     }
 
+    /// 模块编辑（`module_edits`）必须真的产生改动。
+    ///
+    /// 这一条守的是「应用修改漏带 module_edits」那类回归：只要载荷里带了模块编辑，
+    /// 目标内容就必须与磁盘不同、`changed` 为真，否则后端会提示「无需重复保存」而什么都不写。
+    /// 特意选一个**没有 initial 备份**的文件（`array_levelcurve.json`），
+    /// 顺带覆盖 `load_source()` 退回读磁盘现状的那条分支。
+    #[test]
+    fn module_edits_make_a_change_without_initial_backup() {
+        let dir = fake_game();
+        let file = "array_levelcurve.json";
+        // 原版：第 1 行第 1 列（升级所需经验）= 12。
+        let original = make_array(&[(1, 1, json!(12))]);
+        write_json(&dir.join(file), &original);
+        // 注意：故意不写 mods/backup/initial/<file>。
+
+        let mut edits = Edits::default();
+        edits.module_edits.push(crate::modules::ModuleEdit {
+            module: "level_curve".to_string(),
+            label: "等级 1 · 升级所需经验".to_string(),
+            file: file.to_string(),
+            pointer: "/data/1/1/0".to_string(),
+            value: json!(1),
+        });
+
+        let plan = build_plan(
+            &dir,
+            &std::collections::HashMap::new(),
+            &[],
+            &[],
+            Some(&edits),
+        )
+        .unwrap();
+        let planned = plan.files.iter().find(|f| f.file == file).unwrap();
+        assert_eq!(
+            features::get_pointer(&planned.root, "/data/1/1/0"),
+            Some(&json!(1)),
+            "模块编辑应写进目标内容"
+        );
+        assert!(
+            planned.changed,
+            "模块编辑必须让 changed 为真，否则界面会提示「无需保存」"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// 冲突时预设覆盖手动编辑（需求 3）。
     #[test]
     fn preset_beats_manual_edit() {

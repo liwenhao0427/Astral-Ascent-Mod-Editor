@@ -222,9 +222,12 @@
         toast("数据条目加载失败：" + err, "bad");
       }
 
-      // 模块清单（初始配置 / 法术调整 / 植物商人 / 光环池 / 其他都要用）。
+      // 模块清单（初始配置 / 法术调整 / 植物商人 / 光环池 / 概率 / 其他都要用）。
       try {
         if (window.MSTATE) await window.MSTATE.loadInfos();
+        // 恢复出来的模块编辑要立刻读齐数据：否则「待应用改动」计数、
+        // 「未选中文件回原版」的判断、以及应用时的载荷都会漏掉它们。
+        if (window.MSTATE) await window.MSTATE.ensureEditedModulesLoaded();
       } catch (err) {
         console.error(err);
         toast("模块清单加载失败：" + err, "bad");
@@ -289,8 +292,18 @@
   }
 
   // ── 单文件改动查看（设置页：数据文件状态） ────────────────
-  /** 收集当前界面的完整改动载荷，供预览与应用两处共用。 */
-  function collectPayload() {
+  /**
+   * 收集当前界面的完整改动载荷，供预览与应用两处共用。
+   *
+   * **必须两处共用同一份实现**：早先「应用修改」是自己拼载荷的，漏掉了
+   * `edits.module_edits`，于是模块化页面（初始配置 / 法术调整 / 植物商人 /
+   * 光环池 / 概率 / 其他）的改动从来没被写进游戏数据，
+   * 后端只看到「编辑与磁盘一致」而提示「无需重复保存」。
+   */
+  async function collectPayload() {
+    // 有编辑记录的模块可能这次会话还没打开过（数据没读），
+    // collectEdits 会静默跳过它们，所以先读齐再收集。
+    if (window.MSTATE) await window.MSTATE.ensureEditedModulesLoaded();
     const edits = pages.edits() || {};
     edits.module_edits = window.MSTATE ? window.MSTATE.collectEdits() : [];
     return {
@@ -309,7 +322,7 @@
     }
     let payload;
     try {
-      payload = collectPayload();
+      payload = await collectPayload();
     } catch (err) {
       console.error(err);
       toast("准备预览数据出错：" + err, "bad");
@@ -661,15 +674,10 @@
       return;
     }
     // 注意：这里先收集数据。任何一处抛错都要能看见，不能再让异常静默吞掉。
-    let values;
-    let patches;
-    let edits;
-    let reset;
+    let payload;
     try {
-      values = collectValues();
-      patches = pages.patches();
-      edits = pages.edits();
-      reset = resetFiles();
+      // 与「查看差异」走同一份收集逻辑（含 module_edits），避免两边不一致。
+      payload = await collectPayload();
     } catch (err) {
       console.error(err);
       showResult("准备数据出错", [String(err)], "bad");
@@ -679,10 +687,10 @@
     try {
       const result = await invoke("apply_all", {
         gameDir: state.gameDir,
-        values,
-        patches,
-        resetFiles: reset,
-        edits,
+        values: payload.values,
+        patches: payload.patches,
+        resetFiles: payload.reset,
+        edits: payload.edits,
       });
       // 落盘页面状态，下次启动按界面还原。
       try {
@@ -794,10 +802,35 @@
     await doVerifyBaseline();
   }
 
+  /**
+   * 还原之后清空界面上的一切编辑。
+   *
+   * 磁盘已经被覆盖成备份内容，界面若还留着旧的编辑值，会出现两个问题：
+   * ① 用户以为「还原没生效」（显示的仍是改过的值）；
+   * ② 下次点「应用修改」又会把那些编辑原样写回去。
+   * 顺手把清空后的状态落盘，避免下次启动从 editor_state.json 里读回旧编辑。
+   */
+  async function clearAllEdits() {
+    state.edits = {};
+    state.groupEnabled = {};
+    pages.clearEdits();
+    if (window.MSTATE) window.MSTATE.resetEdits();
+    try {
+      const pageState = pages.exportState() || {};
+      if (window.MSTATE) Object.assign(pageState, window.MSTATE.exportState());
+      await invoke("save_editor_state", { gameDir: state.gameDir, state: pageState });
+    } catch (err) {
+      console.error("写入清空后的界面状态失败", err);
+    }
+  }
+
   async function doRestore(id) {
     if (!(await askConfirm("确定要还原这个备份吗？当前数据文件会被覆盖。"))) return;
     try {
       const msg = await invoke("restore_backup", { gameDir: state.gameDir, id });
+      // 磁盘被覆盖了，界面上的编辑必须一起丢掉（否则还显示旧值、下次又写回去）。
+      await clearAllEdits();
+      if (window.MSTATE) window.MSTATE.invalidate();
       toast(msg, "ok");
       await verify();
     } catch (err) {
@@ -809,6 +842,8 @@
     if (!(await askConfirm("确定要把全部数据文件还原成最初的原始版本吗？"))) return;
     try {
       const msg = await invoke("restore_all", { gameDir: state.gameDir });
+      await clearAllEdits();
+      if (window.MSTATE) window.MSTATE.invalidate();
       toast(msg, "ok");
       await verify();
     } catch (err) {
