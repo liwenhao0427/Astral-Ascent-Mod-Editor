@@ -19,13 +19,28 @@
 #       所以必须把 MSVC 的 bin 目录放在 PATH 最前面（本脚本已处理）。
 #
 # 用法：
-#   bash scripts/build-editor-retry.sh            # 构建并复制到游戏根目录
+#   bash scripts/build-editor-retry.sh            # 按当前版本号构建并发布
+#   bash scripts/build-editor-retry.sh bump       # 补丁位 +1 后构建并发布
+#   bash scripts/build-editor-retry.sh bump-minor # 次版本 +1（新增功能时用）
+#   bash scripts/build-editor-retry.sh bump-major # 主版本 +1（存档/配置不兼容时用）
 #   bash scripts/build-editor-retry.sh check      # 只做 cargo check --release
 #   bash scripts/build-editor-retry.sh test       # 只跑 cargo test --release
+#
+# 产物命名：版本号只在显式传 bump* 时递增（避免开发中反复构建把版本号刷爆），
+#   构建成功后由 scripts/editor_version.py publish 复制为
+#   「磁石战士Mod编辑器V<主.次.补丁>.exe」放到游戏根目录。
 
 set -u
 
 MODE="${1:-build}"
+
+# ── 版本递增意图（bump* 是构建前的动作，不是独立的构建模式）──────
+BUMP_PART=""
+case "$MODE" in
+  bump)       BUMP_PART=patch; MODE=build ;;
+  bump-minor) BUMP_PART=minor; MODE=build ;;
+  bump-major) BUMP_PART=major; MODE=build ;;
+esac
 
 # ── 工具链路径（版本升级后需要同步这里）─────────────────────────
 VCROOT_WIN='C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207'
@@ -39,6 +54,24 @@ PROJDIR="E:/project/Astral.Ascent.Build.25134351/src/AstralAscentModEditor/src-t
 GAMEDIR="E:/project/Astral.Ascent.Build.25134351"
 TARGET="$PROJDIR/target/release"
 MAX_ATTEMPTS=12
+
+# 版本号同步 / 产物发布脚本（与 build-editor.bat 共用同一份实现）
+# 注意：Git Bash 的 pwd 返回 /e/project/... 形式，Windows 版 Python 不认这种路径，
+#       会被当成当前盘根下的相对路径（实测变成 E:\e\project\... 而报「文件不存在」），
+#       所以必须用 cygpath 转成 E:/project/... 形式再交给 Python。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if command -v cygpath >/dev/null 2>&1; then
+  SCRIPT_DIR="$(cygpath -m "$SCRIPT_DIR")"
+fi
+VERSION_TOOL="$SCRIPT_DIR/editor_version.py"
+if command -v python >/dev/null 2>&1; then
+  PYTHON=python
+elif command -v py >/dev/null 2>&1; then
+  PYTHON=py
+else
+  echo "[build-editor] ✗ 找不到 python，无法同步版本号（版本号散落 5 处，必须脚本同步）"
+  exit 1
+fi
 
 export PATH="$VCROOT/bin/HostX64/x64:$SDKROOT/bin/$SDKVER/x64:$PATH"
 export INCLUDE="${VCROOT_WIN}\\include;${SDKROOT_WIN}\\Include\\${SDKVER}\\ucrt;${SDKROOT_WIN}\\Include\\${SDKVER}\\um;${SDKROOT_WIN}\\Include\\${SDKVER}\\shared;${SDKROOT_WIN}\\Include\\${SDKVER}\\winrt;${SDKROOT_WIN}\\Include\\${SDKVER}\\cppwinrt"
@@ -89,6 +122,23 @@ if [ "$MODE" = "check" ] || [ "$MODE" = "test" ]; then
   "$CARGO" "$MODE" --release
   exit $?
 fi
+
+# ── 版本递增（可选，仅显式传 bump* 时执行）──────────────────────
+# 放在构建之前：Cargo.toml 的版本号变了会连带影响产物元数据，
+# 先递增再构建才能保证「构建出来的 exe 就是文件名上那个版本」。
+if [ -n "$BUMP_PART" ]; then
+  if ! "$PYTHON" "$VERSION_TOOL" bump "$BUMP_PART"; then
+    echo "[build-editor] ✗ 版本号递增失败，已中止构建"
+    exit 1
+  fi
+fi
+
+VERSION="$("$PYTHON" "$VERSION_TOOL" show)"
+if [ -z "$VERSION" ]; then
+  echo "[build-editor] ✗ 读取版本号失败，已中止构建"
+  exit 1
+fi
+echo "[build-editor] 目标版本 v$VERSION"
 
 build_once() {
   "$CARGO" build --release -j 4 2>&1
@@ -156,6 +206,5 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
   fi
 done
 
-# 复制到游戏根目录（AGENTS.md 要求编译完成后必须同步）
-cp -f "$TARGET/astral-ascent-mod-editor.exe" "$GAMEDIR/AstralAscentModEditor.exe" \
-  && echo "[build-editor] 已复制到 $GAMEDIR/AstralAscentModEditor.exe"
+# 发布到游戏根目录（AGENTS.md 要求编译完成后必须同步），产物名带版本号
+"$PYTHON" "$VERSION_TOOL" publish --src "$TARGET/astral-ascent-mod-editor.exe" --dest "$GAMEDIR"
